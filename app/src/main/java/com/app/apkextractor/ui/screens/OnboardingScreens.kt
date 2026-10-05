@@ -1,0 +1,257 @@
+/*
+ * Project     : APK Extractor
+ * File        : OnboardingScreens.kt
+ * Module      : com.app.apkextractor.ui.screens
+ *
+ * Copyright © 2026 Dinesh. All Rights Reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+package com.app.apkextractor.ui.screens
+
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.app.apkextractor.ui.theme.ApkColors
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+// ────────────────────────────────────────────────────────────────
+// 1. SPLASH SCREEN
+// ────────────────────────────────────────────────────────────────
+@Composable
+fun SplashScreen(onFinished: () -> Unit) {
+    LaunchedEffect(Unit) {
+        delay(1800)
+        onFinished()
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(ApkColors.DarkBackground),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(
+                modifier = Modifier
+                    .size(96.dp)
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(ApkColors.AccentBlue),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Filled.Android, contentDescription = null, tint = Color.White, modifier = Modifier.size(48.dp))
+            }
+            Spacer(Modifier.height(24.dp))
+            Text("APK Extractor", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Black)
+            Spacer(Modifier.height(6.dp))
+            Text("Extract • Backup • Share", color = ApkColors.TextSecondaryDark, fontSize = 13.sp)
+            Spacer(Modifier.height(10.dp))
+            Text("Your Apps, Your Control", color = ApkColors.TextSecondaryDark, fontSize = 11.sp)
+            Spacer(Modifier.height(40.dp))
+
+            val infinite = rememberInfiniteTransition(label = "loading")
+            val progress by infinite.animateFloat(
+                initialValue = 0.2f, targetValue = 1f,
+                animationSpec = infiniteRepeatable(tween(1200, easing = FastOutSlowInEasing), RepeatMode.Restart),
+                label = "progress"
+            )
+            LinearProgressIndicator(
+                progress = { progress },
+                modifier = Modifier.width(140.dp).clip(RoundedCornerShape(4.dp)),
+                color = ApkColors.AccentBlue,
+                trackColor = ApkColors.DarkSurfaceElevated
+            )
+            Spacer(Modifier.height(10.dp))
+            Text("Loading...", color = ApkColors.TextSecondaryDark, fontSize = 11.sp)
+        }
+    }
+}
+
+// ────────────────────────────────────────────────────────────────
+// 2. ONBOARDING (3-page pager)
+// ────────────────────────────────────────────────────────────────
+private data class OnboardPage(val icon: ImageVector, val title: String, val subtitle: String)
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun OnboardingScreen(onDone: () -> Unit) {
+    val pages = listOf(
+        OnboardPage(Icons.Filled.Backup, "Backup Your Apps\nEasily", "Extract installed apps and save them for offline use."),
+        OnboardPage(Icons.Filled.FolderZip, "Organize & Manage", "Keep extracted APKs organized in one dedicated folder."),
+        OnboardPage(Icons.Filled.Share, "Share Anywhere", "Send extracted APKs to friends or other devices instantly.")
+    )
+    val pagerState = rememberPagerState(pageCount = { pages.size })
+    val scope = rememberCoroutineScope()
+
+    Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            TextButton(
+                onClick = onDone,
+                modifier = Modifier.align(Alignment.End).padding(16.dp)
+            ) { Text("Skip", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+
+            HorizontalPager(state = pagerState, modifier = Modifier.weight(1f)) { page ->
+                val p = pages[page]
+                Column(
+                    modifier = Modifier.fillMaxSize().padding(32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(180.dp)
+                            .clip(CircleShape)
+                            .background(ApkColors.AccentBlue.copy(alpha = 0.12f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(p.icon, contentDescription = null, tint = ApkColors.AccentBlue, modifier = Modifier.size(72.dp))
+                    }
+                    Spacer(Modifier.height(36.dp))
+                    Text(p.title, fontSize = 24.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onBackground)
+                    Spacer(Modifier.height(12.dp))
+                    Text(p.subtitle, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
+                horizontalArrangement = Arrangement.Center
+            ) {
+                repeat(pages.size) { i ->
+                    val active = pagerState.currentPage == i
+                    Box(
+                        modifier = Modifier
+                            .padding(horizontal = 4.dp)
+                            .size(width = if (active) 20.dp else 8.dp, height = 8.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(if (active) ApkColors.AccentBlue else MaterialTheme.colorScheme.surfaceVariant)
+                    )
+                }
+            }
+
+            Button(
+                onClick = {
+                    if (pagerState.currentPage == pages.lastIndex) onDone()
+                    else scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
+                },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(52.dp),
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = ApkColors.AccentBlue)
+            ) { Text(if (pagerState.currentPage == pages.lastIndex) "Get Started" else "Next", fontWeight = FontWeight.SemiBold) }
+
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+// ────────────────────────────────────────────────────────────────
+// 3. PERMISSION SCREEN
+// ────────────────────────────────────────────────────────────────
+@Composable
+fun PermissionScreen(onGrant: () -> Unit, onNotNow: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Spacer(Modifier.height(48.dp))
+        Box(
+            modifier = Modifier.size(100.dp).clip(CircleShape).background(ApkColors.AccentBlue.copy(alpha = 0.12f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Filled.VerifiedUser, contentDescription = null, tint = ApkColors.AccentBlue, modifier = Modifier.size(44.dp))
+        }
+        Spacer(Modifier.height(24.dp))
+        Text("Allow Permissions", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+        Spacer(Modifier.height(10.dp))
+        Text(
+            "We need storage permission to extract and save APK files to your device.",
+            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(28.dp))
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(MaterialTheme.colorScheme.surface)
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(ApkColors.AccentBlue.copy(alpha = 0.15f)),
+                contentAlignment = Alignment.Center
+            ) { Icon(Icons.Filled.Folder, contentDescription = null, tint = ApkColors.AccentBlue, modifier = Modifier.size(18.dp)) }
+            Spacer(Modifier.width(12.dp))
+            Column {
+                Text("Storage Access", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
+                Text("Used to save extracted APK files.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+
+        Spacer(Modifier.weight(1f))
+        Button(
+            onClick = onGrant,
+            modifier = Modifier.fillMaxWidth().height(52.dp),
+            shape = RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = ApkColors.AccentBlue)
+        ) { Text("Grant Permission", fontWeight = FontWeight.SemiBold) }
+
+        Spacer(Modifier.height(14.dp))
+        TextButton(onClick = onNotNow) { Text("Not Now", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        Spacer(Modifier.height(16.dp))
+    }
+}
+
+// ────────────────────────────────────────────────────────────────
+// Bonus state: PERMISSION DENIED
+// ────────────────────────────────────────────────────────────────
+@Composable
+fun PermissionDeniedScreen(onOpenSettings: () -> Unit, onRetry: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Box(
+            modifier = Modifier.size(96.dp).clip(CircleShape).background(ApkColors.Danger.copy(alpha = 0.12f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Filled.Block, contentDescription = null, tint = ApkColors.Danger, modifier = Modifier.size(42.dp))
+        }
+        Spacer(Modifier.height(24.dp))
+        Text("Permission Denied", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+        Spacer(Modifier.height(10.dp))
+        Text(
+            "APK Extractor needs storage access to work. Please enable it from app settings.",
+            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(28.dp))
+        Button(
+            onClick = onOpenSettings,
+            modifier = Modifier.fillMaxWidth().height(52.dp),
+            shape = RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = ApkColors.AccentBlue)
+        ) { Text("Open Settings", fontWeight = FontWeight.SemiBold) }
+        Spacer(Modifier.height(12.dp))
+        TextButton(onClick = onRetry) { Text("Try Again", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    }
+}

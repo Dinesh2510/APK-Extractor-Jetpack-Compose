@@ -1,0 +1,288 @@
+/*
+ * Project     : APK Extractor
+ * File        : AppNavGraph.kt
+ * Module      : com.app.apkextractor.nav
+ *
+ * Copyright © 2026 Dinesh. All Rights Reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+package com.app.apkextractor.nav
+
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.rememberDrawerState
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import com.app.apkextractor.data.ExtractionUiState
+import com.app.apkextractor.ui.screens.*
+import com.app.apkextractor.viewmodel.ApkExtractorViewModel
+import kotlinx.coroutines.launch
+
+object Routes {
+    const val SPLASH = "splash"
+    const val ONBOARDING = "onboarding"
+    const val PERMISSION = "permission"
+    const val PERMISSION_DENIED = "permission_denied"
+    const val HOME = "home"
+    const val INSTALLED_APPS = "installed_apps"
+    const val APP_DETAILS = "app_details"
+    const val EXTRACTION_PROGRESS = "extraction_progress"
+    const val EXTRACTED_FILES = "extracted_files"
+    const val FAVORITES = "favorites"
+    const val HISTORY = "history"
+    const val NOTIFICATIONS = "notifications"
+    const val PRIVACY = "privacy"
+    const val ABOUT = "about"
+    const val CHOOSE_FOLDER = "choose_folder"
+    const val SETTINGS = "settings"
+}
+
+@Composable
+fun AppNavGraph(
+    viewModel: ApkExtractorViewModel,
+    onPickFolder: () -> Unit
+) {
+    val navController = rememberNavController()
+    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
+
+    val allApps by viewModel.allApps.collectAsState()
+    val selectedApp by viewModel.selectedApp.collectAsState()
+    val extractionState by viewModel.extractionState.collectAsState()
+    val extractedFiles by viewModel.extractedFiles.collectAsState()
+    val showSystemApps by viewModel.showSystemApps.collectAsState()
+    val themeMode by viewModel.themeMode.collectAsState()
+    val sortOption by viewModel.sortOption.collectAsState()
+    val extractionFolderLabel by viewModel.extractionFolderLabel.collectAsState()
+    val extractionFolderUri by viewModel.extractionFolderUri.collectAsState()
+    val onboardingSeen by viewModel.onboardingSeen.collectAsState()
+    val permissionHandled by viewModel.permissionHandled.collectAsState()
+    val historyEntities by viewModel.extractionHistory.collectAsState()
+
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        drawerContent = {
+            AppDrawerContent(selectedRoute = "home") { route ->
+                scope.launch { drawerState.close() }
+                when (route) {
+                    "installed" -> navController.navigate(Routes.INSTALLED_APPS)
+                    "system" -> navController.navigate(Routes.INSTALLED_APPS)
+                    "extracted" -> { viewModel.refreshExtractedFiles(); navController.navigate(Routes.EXTRACTED_FILES) }
+                    "favorites" -> navController.navigate(Routes.FAVORITES)
+                    "settings" -> navController.navigate(Routes.SETTINGS)
+                    "home" -> navController.navigate(Routes.HOME)
+                    "rate" -> { /* open Play Store listing */ }
+                    "share_app" -> { /* ACTION_SEND app link */ }
+                    "more_apps" -> { /* developer's Play Store page */ }
+                }
+            }
+        }
+    ) {
+        NavHost(navController = navController, startDestination = Routes.SPLASH, modifier = Modifier.fillMaxSize()) {
+
+            composable(Routes.SPLASH) {
+                SplashScreen(onFinished = {
+                    val next = when {
+                        !onboardingSeen -> Routes.ONBOARDING
+                        !permissionHandled -> Routes.PERMISSION
+                        else -> Routes.HOME
+                    }
+                    navController.navigate(next) { popUpTo(Routes.SPLASH) { inclusive = true } }
+                })
+            }
+
+            composable(Routes.ONBOARDING) {
+                OnboardingScreen(onDone = {
+                    viewModel.setOnboardingSeen()
+                    navController.navigate(Routes.PERMISSION) { popUpTo(Routes.ONBOARDING) { inclusive = true } }
+                })
+            }
+
+            composable(Routes.PERMISSION) {
+                PermissionScreen(
+                    onGrant = {
+                        viewModel.setPermissionHandled()
+                        navController.navigate(Routes.HOME) { popUpTo(Routes.PERMISSION) { inclusive = true } }
+                    },
+                    onNotNow = { navController.navigate(Routes.PERMISSION_DENIED) }
+                )
+            }
+
+            composable(Routes.PERMISSION_DENIED) {
+                PermissionDeniedScreen(
+                    onOpenSettings = {
+                        viewModel.setPermissionHandled()
+                        navController.navigate(Routes.HOME) { popUpTo(Routes.PERMISSION) { inclusive = true } }
+                    },
+                    onRetry = { navController.popBackStack() }
+                )
+            }
+
+            composable(Routes.HOME) {
+                HomeDashboardScreen(
+                    installedCount = allApps.count { !it.isSystemApp },
+                    systemCount = allApps.count { it.isSystemApp },
+                    extractedCount = extractedFiles.size,
+                    favoritesCount = allApps.count { it.isFavorite },
+                    onOpenDrawer = { scope.launch { drawerState.open() } },
+                    onOpenSearch = { navController.navigate(Routes.INSTALLED_APPS) },
+                    onOpenInstalled = { navController.navigate(Routes.INSTALLED_APPS) },
+                    onOpenSystem = { navController.navigate(Routes.INSTALLED_APPS) },
+                    onOpenExtracted = { viewModel.refreshExtractedFiles(); navController.navigate(Routes.EXTRACTED_FILES) },
+                    onOpenFavorites = { navController.navigate(Routes.FAVORITES) },
+                    onBackupClick = { navController.navigate(Routes.INSTALLED_APPS) }
+                )
+            }
+
+            composable(Routes.INSTALLED_APPS) {
+                InstalledAppsScreen(
+                    apps = allApps,
+                    sortOption = sortOption,
+                    onSortOptionChange = { viewModel.setSortOption(it) },
+                    onBack = { navController.popBackStack() },
+                    onAppClick = { app ->
+                        viewModel.selectApp(app)
+                        navController.navigate(Routes.APP_DETAILS)
+                    },
+                    onToggleFavorite = { app ->
+                        viewModel.toggleFavorite(app.packageName)
+                    },
+                    onExtract = { apps ->
+                        if (extractionFolderUri == null) {
+                            onPickFolder()
+                        } else {
+                            viewModel.extractApps(apps, android.net.Uri.parse(extractionFolderUri))
+                            navController.navigate(Routes.EXTRACTION_PROGRESS)
+                        }
+                    }
+                )
+            }
+
+            composable(Routes.APP_DETAILS) {
+                selectedApp?.let { app ->
+                    AppDetailsScreen(
+                        app = app,
+                        onBack = { navController.popBackStack() },
+                        onExtract = {
+                            if (extractionFolderUri == null) {
+                                onPickFolder()
+                            } else {
+                                viewModel.extractApps(listOf(app), android.net.Uri.parse(extractionFolderUri))
+                                navController.navigate(Routes.EXTRACTION_PROGRESS)
+                            }
+                        },
+                        onShare = { /* FileProvider over sourceDir */ },
+                        onOpenApp = { viewModel.openApp(app.packageName) },
+                        onToggleFavorite = { viewModel.toggleFavorite(app.packageName) },
+                        onUninstall = { viewModel.uninstallApp(app.packageName); navController.popBackStack() }
+                    )
+                }
+            }
+
+            composable(Routes.EXTRACTION_PROGRESS) {
+                when (val state = extractionState) {
+                    is ExtractionUiState.InProgress -> ExtractionProgressScreen(
+                        appName = state.currentAppName,
+                        versionName = state.currentVersion,
+                        progressPercent = state.progressPercent,
+                        iconBg = state.iconBg1,
+                        packageName = selectedApp?.packageName,
+                        onCancel = { viewModel.resetExtractionState(); navController.popBackStack() }
+                    )
+                    is ExtractionUiState.Success -> ExtractionSuccessScreen(
+                        extractedFile = state.extractedApp,
+                        savedPath = state.savedPath,
+                        onOpenFolder = {
+                            viewModel.resetExtractionState()
+                            navController.navigate(Routes.EXTRACTED_FILES) { popUpTo(Routes.HOME) }
+                        },
+                        onShare = { },
+                        onDone = {
+                            viewModel.resetExtractionState()
+                            navController.navigate(Routes.HOME) { popUpTo(Routes.HOME) { inclusive = true } }
+                        }
+                    )
+                    is ExtractionUiState.Failed -> ExtractionFailedScreen(
+                        appName = state.appName,
+                        reason = state.reason,
+                        onRetry = { navController.popBackStack() },
+                        onCancel = {
+                            viewModel.resetExtractionState()
+                            navController.navigate(Routes.HOME) { popUpTo(Routes.HOME) { inclusive = true } }
+                        }
+                    )
+                    ExtractionUiState.Idle -> { }
+                }
+            }
+
+            composable(Routes.EXTRACTED_FILES) {
+                ExtractedFilesScreenReal(
+                    files = extractedFiles,
+                    onBack = { navController.popBackStack() },
+                    onShare = { uri -> viewModel.shareApk(uri) },
+                    onInstall = { uri -> viewModel.installApk(uri) },
+                    onDelete = { uri -> viewModel.deleteExtractedFile(uri) }
+                )
+            }
+
+            composable(Routes.FAVORITES) {
+                FavoritesScreen(
+                    favorites = viewModel.favoriteApps(),
+                    onBack = { navController.popBackStack() },
+                    onAppClick = { app -> viewModel.selectApp(app); navController.navigate(Routes.APP_DETAILS) },
+                    onUnfavorite = { app -> viewModel.toggleFavorite(app.packageName) }
+                )
+            }
+
+            composable(Routes.HISTORY) {
+                ExtractionHistoryScreen(
+                    historyEntries = historyEntities.map { "${it.fileName}|${it.appName}|${it.sizeLabel}|${it.dateLabel}" },
+                    onBack = { navController.popBackStack() },
+                    onClearHistory = { viewModel.clearHistory() }
+                )
+            }
+
+            composable(Routes.NOTIFICATIONS) {
+                NotificationsScreen(notifications = emptyList(), onBack = { navController.popBackStack() })
+            }
+
+            composable(Routes.PRIVACY) {
+                PrivacyPolicyScreen(onBack = { navController.popBackStack() })
+            }
+
+            composable(Routes.ABOUT) {
+                AboutAppScreen(versionName = "1.0.0", onBack = { navController.popBackStack() })
+            }
+
+            composable(Routes.CHOOSE_FOLDER) {
+                ChooseFolderScreen(
+                    currentFolderLabel = extractionFolderLabel,
+                    onBack = { navController.popBackStack() },
+                    onChooseFolder = onPickFolder
+                )
+            }
+
+            composable(Routes.SETTINGS) {
+                SettingsScreen(
+                    extractionFolder = extractionFolderLabel,
+                    sortOption = sortOption,
+                    onSortOptionChange = { viewModel.setSortOption(it) },
+                    showSystemApps = showSystemApps,
+                    onToggleSystemApps = { viewModel.setShowSystemApps(it) },
+                    themeMode = themeMode,
+                    onThemeModeChange = { viewModel.setThemeMode(it) },
+                    onBack = { navController.popBackStack() },
+                    onChooseFolder = { navController.navigate(Routes.CHOOSE_FOLDER) },
+                    onCheckUpdates = { },
+                    onPrivacyPolicy = { navController.navigate(Routes.PRIVACY) },
+                    onAboutApp = { navController.navigate(Routes.ABOUT) }
+                )
+            }
+        }
+    }
+}
