@@ -63,7 +63,7 @@ fun AppNavGraph(
     val onboardingSeen by viewModel.onboardingSeen.collectAsState()
     val permissionHandled by viewModel.permissionHandled.collectAsState()
     val historyEntities by viewModel.extractionHistory.collectAsState()
-
+    val favoriteApps by viewModel.favoriteApps.collectAsState()
     ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
@@ -232,7 +232,7 @@ fun AppNavGraph(
 
             composable(Routes.FAVORITES) {
                 FavoritesScreen(
-                    favorites = viewModel.favoriteApps(),
+                    favorites = favoriteApps, // Passed as reactive state!
                     onBack = { navController.popBackStack() },
                     onAppClick = { app -> viewModel.selectApp(app); navController.navigate(Routes.APP_DETAILS) },
                     onUnfavorite = { app -> viewModel.toggleFavorite(app.packageName) }

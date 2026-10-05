@@ -126,8 +126,9 @@ class ApkExtractorViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { repo.toggleFavorite(packageName) }
     }
 
-    fun favoriteApps(): ImmutableList<InstalledAppUi> =
-        allApps.value.filter { it.isFavorite }.toImmutableList()
+    val favoriteApps: StateFlow<ImmutableList<InstalledAppUi>> = allApps
+        .map { list -> list.filter { it.isFavorite }.toImmutableList() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, persistentListOf())
 
     // ── Extraction flow ──────────────────────────────────────────
     fun extractApps(apps: List<InstalledAppUi>, destinationTreeUri: Uri) {
