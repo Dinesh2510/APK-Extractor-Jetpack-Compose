@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -111,6 +112,7 @@ private val SwipeRed = Color(0xFFE53935)
 fun InstalledAppsScreen(
     apps: ImmutableList<InstalledAppUi>,
     sortOption: SortOption,
+    initialFilterTab: AppFilterTab = AppFilterTab.ALL, // <--- ADDED INITIAL FILTER TAB
     onSortOptionChange: (SortOption) -> Unit,
     onBack: () -> Unit,
     onAppClick: (InstalledAppUi) -> Unit,
@@ -119,7 +121,8 @@ fun InstalledAppsScreen(
 ) {
     var searchQuery by remember { mutableStateOf("") }
     var showSearch by remember { mutableStateOf(false) }
-    var filterTab by remember { mutableStateOf(AppFilterTab.ALL) }
+    // Initialize filterTab with initialFilterTab
+    var filterTab by remember(initialFilterTab) { mutableStateOf(initialFilterTab) }
     var showSortSheet by remember { mutableStateOf(false) }
     var multiSelectMode by remember { mutableStateOf(false) }
 
@@ -183,7 +186,12 @@ fun InstalledAppsScreen(
                                 )
                             )
                         } else {
-                            Text("Installed Apps (${apps.size})", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                            val titleText = when (filterTab) {
+                                AppFilterTab.USER -> "User Apps (${filteredApps.size})"
+                                AppFilterTab.SYSTEM -> "System Apps (${filteredApps.size})"
+                                AppFilterTab.ALL -> "Installed Apps (${filteredApps.size})"
+                            }
+                            Text(titleText, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                         }
                     },
                     actions = {
@@ -240,6 +248,7 @@ fun InstalledAppsScreen(
                     },
                     modifier = Modifier
                         .fillMaxWidth()
+                        .navigationBarsPadding()
                         .padding(16.dp)
                         .height(52.dp),
                     shape = RoundedCornerShape(16.dp),
@@ -544,6 +553,7 @@ private fun AppRow(
                 overflow = TextOverflow.Ellipsis
             )
             Spacer(Modifier.height(2.dp))
+            // FIX: Replaced broken newline formatting with a bullet point to match target design
             Text(
                 text = "${app.versionName} • ${app.sizeLabel}",
                 fontSize = 12.sp,

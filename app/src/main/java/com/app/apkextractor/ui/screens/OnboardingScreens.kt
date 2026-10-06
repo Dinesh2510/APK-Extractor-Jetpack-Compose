@@ -23,7 +23,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -35,22 +37,47 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 // ────────────────────────────────────────────────────────────────
-// 1. SPLASH SCREEN
+// 1. SPLASH SCREEN (Adaptive Light/Dark Mode + Smooth Entrance)
 // ────────────────────────────────────────────────────────────────
 @Composable
 fun SplashScreen(onFinished: () -> Unit) {
+    var startAnimation by remember { mutableStateOf(false) }
+
+    val scaleState by animateFloatAsState(
+        targetValue = if (startAnimation) 1f else 0.7f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessLow
+        ),
+        label = "logoScale"
+    )
+
+    val alphaState by animateFloatAsState(
+        targetValue = if (startAnimation) 1f else 0f,
+        animationSpec = tween(durationMillis = 800, easing = FastOutSlowInEasing),
+        label = "logoAlpha"
+    )
+
     LaunchedEffect(Unit) {
-        delay(1800)
+        startAnimation = true
+        delay(2000)
         onFinished()
     }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(ApkColors.DarkBackground),
+            .background(MaterialTheme.colorScheme.background)
+            .systemBarsPadding(),
         contentAlignment = Alignment.Center
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .scale(scaleState)
+                .alpha(alphaState)
+        ) {
+            // App Logo Icon
             Box(
                 modifier = Modifier
                     .size(96.dp)
@@ -58,30 +85,67 @@ fun SplashScreen(onFinished: () -> Unit) {
                     .background(ApkColors.AccentBlue),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Filled.Android, contentDescription = null, tint = Color.White, modifier = Modifier.size(48.dp))
+                Icon(
+                    imageVector = Icons.Filled.Android,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(52.dp)
+                )
             }
+
             Spacer(Modifier.height(24.dp))
-            Text("APK Extractor", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Black)
+
+            // Adaptive App Title
+            Text(
+                text = "APK Extractor",
+                color = MaterialTheme.colorScheme.onBackground,
+                fontSize = 28.sp,
+                fontWeight = FontWeight.Black,
+                letterSpacing = 0.5.sp
+            )
+
             Spacer(Modifier.height(6.dp))
-            Text("Extract • Backup • Share", color = ApkColors.TextSecondaryDark, fontSize = 13.sp)
-            Spacer(Modifier.height(10.dp))
-            Text("Your Apps, Your Control", color = ApkColors.TextSecondaryDark, fontSize = 11.sp)
+
+            // Adaptive Subtitle
+            Text(
+                text = "Extract • Backup • Share",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium
+            )
+
             Spacer(Modifier.height(40.dp))
 
+            // Infinite Progress Bar
             val infinite = rememberInfiniteTransition(label = "loading")
             val progress by infinite.animateFloat(
-                initialValue = 0.2f, targetValue = 1f,
-                animationSpec = infiniteRepeatable(tween(1200, easing = FastOutSlowInEasing), RepeatMode.Restart),
+                initialValue = 0.15f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(1200, easing = FastOutSlowInEasing),
+                    repeatMode = RepeatMode.Restart
+                ),
                 label = "progress"
             )
+
             LinearProgressIndicator(
                 progress = { progress },
-                modifier = Modifier.width(140.dp).clip(RoundedCornerShape(4.dp)),
+                modifier = Modifier
+                    .width(140.dp)
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(4.dp)),
                 color = ApkColors.AccentBlue,
-                trackColor = ApkColors.DarkSurfaceElevated
+                trackColor = MaterialTheme.colorScheme.surfaceVariant
             )
-            Spacer(Modifier.height(10.dp))
-            Text("Loading...", color = ApkColors.TextSecondaryDark, fontSize = 11.sp)
+
+            Spacer(Modifier.height(12.dp))
+
+            Text(
+                text = "Loading...",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium
+            )
         }
     }
 }
@@ -102,7 +166,12 @@ fun OnboardingScreen(onDone: () -> Unit) {
     val pagerState = rememberPagerState(pageCount = { pages.size })
     val scope = rememberCoroutineScope()
 
-    Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .systemBarsPadding()
+    ) {
         Column(modifier = Modifier.fillMaxSize()) {
             TextButton(
                 onClick = onDone,
@@ -169,7 +238,11 @@ fun OnboardingScreen(onDone: () -> Unit) {
 @Composable
 fun PermissionScreen(onGrant: () -> Unit, onNotNow: () -> Unit) {
     Column(
-        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(28.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .systemBarsPadding()
+            .padding(28.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Spacer(Modifier.height(48.dp))
@@ -227,7 +300,11 @@ fun PermissionScreen(onGrant: () -> Unit, onNotNow: () -> Unit) {
 @Composable
 fun PermissionDeniedScreen(onOpenSettings: () -> Unit, onRetry: () -> Unit) {
     Column(
-        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(28.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .systemBarsPadding()
+            .padding(28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {

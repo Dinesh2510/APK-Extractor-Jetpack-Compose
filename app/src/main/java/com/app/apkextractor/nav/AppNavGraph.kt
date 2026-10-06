@@ -15,9 +15,13 @@ import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.app.apkextractor.data.AppFilterTab
 import com.app.apkextractor.data.ExtractionUiState
 import com.app.apkextractor.ui.screens.*
 import com.app.apkextractor.viewmodel.ApkExtractorViewModel
@@ -64,14 +68,21 @@ fun AppNavGraph(
     val permissionHandled by viewModel.permissionHandled.collectAsState()
     val historyEntities by viewModel.extractionHistory.collectAsState()
     val favoriteApps by viewModel.favoriteApps.collectAsState()
+
+    // Track current route for drawer gestures
+    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = navBackStackEntry?.destination?.route
+    val gesturesEnabled = currentRoute == Routes.HOME
+
     ModalNavigationDrawer(
         drawerState = drawerState,
+        gesturesEnabled = gesturesEnabled,
         drawerContent = {
             AppDrawerContent(selectedRoute = "home") { route ->
                 scope.launch { drawerState.close() }
                 when (route) {
-                    "installed" -> navController.navigate(Routes.INSTALLED_APPS)
-                    "system" -> navController.navigate(Routes.INSTALLED_APPS)
+                    "installed" -> navController.navigate("${Routes.INSTALLED_APPS}?filter=${AppFilterTab.USER.name}")
+                    "system" -> navController.navigate("${Routes.INSTALLED_APPS}?filter=${AppFilterTab.SYSTEM.name}")
                     "extracted" -> { viewModel.refreshExtractedFiles(); navController.navigate(Routes.EXTRACTED_FILES) }
                     "favorites" -> navController.navigate(Routes.FAVORITES)
                     "settings" -> navController.navigate(Routes.SETTINGS)
@@ -130,19 +141,35 @@ fun AppNavGraph(
                     extractedCount = extractedFiles.size,
                     favoritesCount = allApps.count { it.isFavorite },
                     onOpenDrawer = { scope.launch { drawerState.open() } },
-                    onOpenSearch = { navController.navigate(Routes.INSTALLED_APPS) },
-                    onOpenInstalled = { navController.navigate(Routes.INSTALLED_APPS) },
-                    onOpenSystem = { navController.navigate(Routes.INSTALLED_APPS) },
+                    onOpenSearch = { navController.navigate("${Routes.INSTALLED_APPS}?filter=${AppFilterTab.ALL.name}") },
+                    onOpenInstalled = { navController.navigate("${Routes.INSTALLED_APPS}?filter=${AppFilterTab.USER.name}") },
+                    onOpenSystem = { navController.navigate("${Routes.INSTALLED_APPS}?filter=${AppFilterTab.SYSTEM.name}") },
                     onOpenExtracted = { viewModel.refreshExtractedFiles(); navController.navigate(Routes.EXTRACTED_FILES) },
                     onOpenFavorites = { navController.navigate(Routes.FAVORITES) },
-                    onBackupClick = { navController.navigate(Routes.INSTALLED_APPS) }
+                    onBackupClick = { navController.navigate("${Routes.INSTALLED_APPS}?filter=${AppFilterTab.USER.name}") }
                 )
             }
 
-            composable(Routes.INSTALLED_APPS) {
+            composable(
+                route = "${Routes.INSTALLED_APPS}?filter={filter}",
+                arguments = listOf(
+                    navArgument("filter") {
+                        type = NavType.StringType
+                        defaultValue = AppFilterTab.ALL.name
+                    }
+                )
+            ) { backStackEntry ->
+                val filterArg = backStackEntry.arguments?.getString("filter") ?: AppFilterTab.ALL.name
+                val initialFilter = try {
+                    AppFilterTab.valueOf(filterArg)
+                } catch (e: Exception) {
+                    AppFilterTab.ALL
+                }
+
                 InstalledAppsScreen(
                     apps = allApps,
                     sortOption = sortOption,
+                    initialFilterTab = initialFilter,
                     onSortOptionChange = { viewModel.setSortOption(it) },
                     onBack = { navController.popBackStack() },
                     onAppClick = { app ->
@@ -176,7 +203,7 @@ fun AppNavGraph(
                                 navController.navigate(Routes.EXTRACTION_PROGRESS)
                             }
                         },
-                        onShare = { /* FileProvider over sourceDir */ },
+                        onShare = { /* Handled inside AppDetailsScreen via intent chooser */ },
                         onOpenApp = { viewModel.openApp(app.packageName) },
                         onToggleFavorite = { viewModel.toggleFavorite(app.packageName) },
                         onUninstall = { viewModel.uninstallApp(app.packageName); navController.popBackStack() }
@@ -232,7 +259,7 @@ fun AppNavGraph(
 
             composable(Routes.FAVORITES) {
                 FavoritesScreen(
-                    favorites = favoriteApps, // Passed as reactive state!
+                    favorites = favoriteApps,
                     onBack = { navController.popBackStack() },
                     onAppClick = { app -> viewModel.selectApp(app); navController.navigate(Routes.APP_DETAILS) },
                     onUnfavorite = { app -> viewModel.toggleFavorite(app.packageName) }

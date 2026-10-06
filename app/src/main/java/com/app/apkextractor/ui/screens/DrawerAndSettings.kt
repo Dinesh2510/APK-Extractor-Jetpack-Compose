@@ -47,6 +47,7 @@ fun AppDrawerContent(
             .width(280.dp)
             .background(MaterialTheme.colorScheme.background)
             .padding(vertical = 20.dp)
+            .systemBarsPadding() // <--- ADD THIS to pad the top and bottom
     ) {
         Row(modifier = Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
