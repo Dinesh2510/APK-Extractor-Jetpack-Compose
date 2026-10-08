@@ -33,31 +33,100 @@ import com.app.apkextractor.data.SortOption
 import com.app.apkextractor.data.local.ThemeMode
 import com.app.apkextractor.ui.theme.ApkColors
 
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.filled.AppRegistration
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FolderZip
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.StarRate
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.app.apkextractor.R
 // ────────────────────────────────────────────────────────────────
 // 10. NAVIGATION DRAWER CONTENT
 // ────────────────────────────────────────────────────────────────
+
 @Composable
 fun AppDrawerContent(
     selectedRoute: String,
     onNavigate: (String) -> Unit
 ) {
+    val context = LocalContext.current
+
+    // Dynamically retrieve real app name and version from PackageManager
+    val appName = stringResource(R.string.app_name)
+   // val appVersion = "v${BuildConfig.VERSION_NAME}"
+    val appVersion = "v1.0"
+
+    val iconShape = RoundedCornerShape(12.dp)
+
     Column(
         modifier = Modifier
             .fillMaxHeight()
             .width(280.dp)
             .background(MaterialTheme.colorScheme.background)
             .padding(vertical = 20.dp)
-            .systemBarsPadding() // <--- ADD THIS to pad the top and bottom
+            .systemBarsPadding()
     ) {
-        Row(modifier = Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.padding(horizontal = 20.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Box(
-                modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(ApkColors.AccentBlue),
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(iconShape),
                 contentAlignment = Alignment.Center
-            ) { Icon(Icons.Filled.Android, contentDescription = null, tint = androidx.compose.ui.graphics.Color.White) }
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.app_ic),
+                    contentDescription = "$appName Logo",
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(iconShape)
+                )
+            }
+
             Spacer(Modifier.width(10.dp))
+
             Column {
-                Text("APK Extractor", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = MaterialTheme.colorScheme.onBackground)
-                Text("v1.0.0", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    text = appName,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                Text(
+                    text = appVersion,
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
 
@@ -70,6 +139,9 @@ fun AppDrawerContent(
         DrawerItem("system", "System Apps", Icons.Filled.Settings, selectedRoute, onNavigate)
         DrawerItem("extracted", "Extracted Files", Icons.Filled.FolderZip, selectedRoute, onNavigate)
         DrawerItem("favorites", "Favorites", Icons.Filled.Favorite, selectedRoute, onNavigate)
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+        DrawerItem("youtube", "Watch on YouTube",  Icons.Filled.PlayCircle, selectedRoute, { openUrl(context, "youtubeUrl") })
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
         DrawerItem("settings", "Settings", Icons.Filled.Tune, selectedRoute, onNavigate)
         DrawerItem("rate", "Rate Us", Icons.Filled.StarRate, selectedRoute, onNavigate)
         DrawerItem("share_app", "Share App", Icons.Filled.Share, selectedRoute, onNavigate)

@@ -20,6 +20,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -33,9 +35,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
 import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Email
@@ -43,6 +47,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.VpnKey
@@ -62,13 +67,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.app.apkextractor.R
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeDashboardScreen(
@@ -103,9 +114,49 @@ fun HomeDashboardScreen(
     val textPrimary = MaterialTheme.colorScheme.onSurface
     val textSecondary = MaterialTheme.colorScheme.onSurfaceVariant
 
-    val bannerGradStart = if (isDark) Color(0xFF2832C2) else Color(0xFF3843E8)
-    val bannerGradEnd = if (isDark) Color(0xFF164CB0) else Color(0xFF1E6BF3)
+// ── Infinite Pulse Animation ──
+    val infinitePulse = rememberInfiniteTransition(label = "ytPulseDot")
 
+// Outer wave ring expanding and fading out
+    val pulseScale by infinitePulse.animateFloat(
+        initialValue = 1f,
+        targetValue = 2.4f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1200, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "dotScale"
+    )
+
+    val pulseAlpha by infinitePulse.animateFloat(
+        initialValue = 0.75f,
+        targetValue = 0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1200, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "dotAlpha"
+    )
+
+
+// Diagonal linear gradient (Start: Top-Left -> End: Bottom-Right)
+    val bannerBrush = Brush.linearGradient(
+        colors = if (isDark) {
+            listOf(
+                Color(0xFF2E5BFF), // Vibrant indigo-blue highlight
+                Color(0xFF1E40AF), // Deep blue midtone
+                Color(0xFF172554)  // Dark navy anchor
+            )
+        } else {
+            listOf(
+                Color(0xFF3B82F6),
+                Color(0xFF2563EB),
+                Color(0xFF1D4ED8)
+            )
+        },
+        start = Offset(0f, 0f),
+        end = Offset.Infinite
+    )
     // ── Dynamic Stat Colors ──
     val installedIconBg = if (isDark) Color(0xFF10B981) else Color(0xFF10B981).copy(alpha = 0.15f)
     val installedIconColor = if (isDark) Color.White else Color(0xFF059669)
@@ -120,7 +171,7 @@ fun HomeDashboardScreen(
     val favoriteIconColor = if (isDark) Color.White else Color(0xFFDC2626)
 
     // ── Social Link Colors ──
-    val githubColor = if (isDark) Color(0xFFE6EDF3) else Color(0xFF0E1010)
+    val githubColor = Color( 0xFFF59E0B)
     val youtubeColor = Color(0xFFFF0000)
     val websiteColor = Color(0xFF2563EB)
     val linkedinColor = Color(0xFF0A66C2)
@@ -140,16 +191,6 @@ fun HomeDashboardScreen(
         label = "floatAnimation"
     )
 
-    // Subtle glow/alpha pulse animation
-    val pulseAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.85f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1500, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "pulseAnimation"
-    )
 
     Scaffold(
         topBar = {
@@ -186,7 +227,7 @@ fun HomeDashboardScreen(
                     .fillMaxWidth()
                     .height(130.dp)
                     .clip(RoundedCornerShape(20.dp))
-                    .background(Brush.horizontalGradient(colors = listOf(bannerGradStart, bannerGradEnd)))
+                    .background(bannerBrush)
                     .clickable(onClick = onBackupClick)
                     .padding(horizontal = 20.dp, vertical = 18.dp)
             ) {
@@ -211,25 +252,22 @@ fun HomeDashboardScreen(
                     }
 
                     // ── Animated Logo Box ──
+                    val boxShape = RoundedCornerShape(16.dp)
+
                     Box(
                         modifier = Modifier
-                            .offset(y = offsetY.dp) // Applies the float animation
+                            .offset(y = offsetY.dp)
                             .size(76.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(Color(0xFF16A34A).copy(alpha = pulseAlpha)), // Applies the pulse animation
+                            .clip(boxShape),
                         contentAlignment = Alignment.Center
                     ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Icon(imageVector = Icons.Filled.Android, contentDescription = null, tint = Color.White, modifier = Modifier.size(34.dp))
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(text = "A", fontWeight = FontWeight.ExtraBold, fontSize = 12.sp, color = Color.White)
-                                Icon(imageVector = Icons.Filled.VpnKey, contentDescription = null, tint = Color(0xFFFACC15), modifier = Modifier.size(11.dp))
-                                Text(text = "K", fontWeight = FontWeight.ExtraBold, fontSize = 12.sp, color = Color.White)
-                            }
-                        }
+                        Image(
+                            painter = painterResource(id = R.drawable.app_ic),
+                            contentDescription = "App Logo",
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clip(boxShape)
+                        )
                     }
                 }
             }
@@ -288,13 +326,39 @@ fun HomeDashboardScreen(
                     textColor = textSecondary,
                     onClick = { onOpenGithub?.invoke() ?: openUrl(context, githubUrl) }
                 )
-                SocialLinkButton(
-                    label = "YouTube",
-                    icon = Icons.Filled.PlayCircle,
-                    brandColor = youtubeColor,
-                    textColor = textSecondary,
-                    onClick = { onOpenYoutube?.invoke() ?: openUrl(context, youtubeUrl) }
-                )
+                Box(contentAlignment = Alignment.TopEnd) {
+                    SocialLinkButton(
+                        label = "YouTube",
+                        icon = Icons.Filled.PlayCircle,
+                        brandColor = Color(0xFFFF0000),
+                        textColor = textSecondary,
+                        onClick = { openUrl(context, youtubeUrl) }
+                    )
+
+                    // Glowing Blinking Beacon Dot
+                    Box(
+                        modifier = Modifier
+                            .offset(x = (-2).dp, y = 2.dp)
+                            .size(10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        // Outer pulsing radar wave
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .scale(pulseScale)
+                                .clip(CircleShape)
+                                .background(Color(0xFFFF0000).copy(alpha = pulseAlpha))
+                        )
+                        // Solid center core dot
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFFFF0000))
+                        )
+                    }
+                }
                 SocialLinkButton(
                     label = "Website",
                     icon = Icons.Filled.Language,
@@ -428,7 +492,7 @@ private fun SocialLinkButton(
     }
 }
 
-private fun openUrl(context: Context, url: String) {
+fun openUrl(context: Context, url: String) {
     try {
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

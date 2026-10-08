@@ -11,6 +11,7 @@ package com.app.apkextractor.ui.screens
 
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
@@ -28,6 +29,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -35,6 +38,7 @@ import androidx.compose.ui.unit.sp
 import com.app.apkextractor.ui.theme.ApkColors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import com.app.apkextractor.R
 
 // ────────────────────────────────────────────────────────────────
 // 1. SPLASH SCREEN (Adaptive Light/Dark Mode + Smooth Entrance)
@@ -77,19 +81,21 @@ fun SplashScreen(onFinished: () -> Unit) {
                 .scale(scaleState)
                 .alpha(alphaState)
         ) {
+            val logoShape = RoundedCornerShape(28.dp)
+
             // App Logo Icon
             Box(
                 modifier = Modifier
                     .size(96.dp)
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(ApkColors.AccentBlue),
+                    .clip(logoShape),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = Icons.Filled.Android,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(52.dp)
+                Image(
+                    painter = painterResource(id = R.drawable.app_ic),
+                    contentDescription = "App Logo",
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(logoShape)
                 )
             }
 
@@ -97,7 +103,7 @@ fun SplashScreen(onFinished: () -> Unit) {
 
             // Adaptive App Title
             Text(
-                text = "APK Extractor",
+                text = stringResource(R.string.app_name),
                 color = MaterialTheme.colorScheme.onBackground,
                 fontSize = 28.sp,
                 fontWeight = FontWeight.Black,
