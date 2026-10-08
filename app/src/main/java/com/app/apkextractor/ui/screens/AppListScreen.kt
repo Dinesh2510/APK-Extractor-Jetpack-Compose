@@ -22,6 +22,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,6 +37,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -45,6 +47,7 @@ import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material3.Button
@@ -106,13 +109,14 @@ import kotlinx.coroutines.launch
 
 private val SwipeGreen = Color(0xFF2E7D32)
 private val SwipeRed = Color(0xFFE53935)
+private val SplitBadgeColor = Color(0xFF8E24AA) // Purple accent for Split indicator
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun InstalledAppsScreen(
     apps: ImmutableList<InstalledAppUi>,
     sortOption: SortOption,
-    initialFilterTab: AppFilterTab = AppFilterTab.ALL, // <--- ADDED INITIAL FILTER TAB
+    initialFilterTab: AppFilterTab = AppFilterTab.ALL,
     onSortOptionChange: (SortOption) -> Unit,
     onBack: () -> Unit,
     onAppClick: (InstalledAppUi) -> Unit,
@@ -121,17 +125,16 @@ fun InstalledAppsScreen(
 ) {
     var searchQuery by remember { mutableStateOf("") }
     var showSearch by remember { mutableStateOf(false) }
-    // Initialize filterTab with initialFilterTab
     var filterTab by remember(initialFilterTab) { mutableStateOf(initialFilterTab) }
     var showSortSheet by remember { mutableStateOf(false) }
     var multiSelectMode by remember { mutableStateOf(false) }
+    var showSplitNote by remember { mutableStateOf(true) }
 
     var selectedPackages by remember { mutableStateOf<PersistentSet<String>>(persistentSetOf()) }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
-    // High performance memoized filtering for 500+ apps
     val filteredApps by remember(apps, searchQuery, filterTab, sortOption) {
         derivedStateOf {
             val queryTrimmed = searchQuery.trim()
@@ -146,6 +149,7 @@ fun InstalledAppsScreen(
                         AppFilterTab.ALL -> true
                         AppFilterTab.USER -> !app.isSystemApp
                         AppFilterTab.SYSTEM -> app.isSystemApp
+                        AppFilterTab.SPLIT -> app.isSplit
                     }
                 }
                 .let { seq ->
@@ -189,6 +193,7 @@ fun InstalledAppsScreen(
                             val titleText = when (filterTab) {
                                 AppFilterTab.USER -> "User Apps (${filteredApps.size})"
                                 AppFilterTab.SYSTEM -> "System Apps (${filteredApps.size})"
+                                AppFilterTab.SPLIT -> "Split APKs (${filteredApps.size})"
                                 AppFilterTab.ALL -> "Installed Apps (${filteredApps.size})"
                             }
                             Text(titleText, fontWeight = FontWeight.Bold, fontSize = 17.sp)
@@ -215,19 +220,27 @@ fun InstalledAppsScreen(
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
                 )
 
+                // Horizontally scrollable chip row to accommodate extra tabs smoothly
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     FilterChipItem("All", filterTab == AppFilterTab.ALL) { filterTab = AppFilterTab.ALL }
                     FilterChipItem("User Apps", filterTab == AppFilterTab.USER) { filterTab = AppFilterTab.USER }
                     FilterChipItem("System Apps", filterTab == AppFilterTab.SYSTEM) { filterTab = AppFilterTab.SYSTEM }
-                    Spacer(Modifier.weight(1f))
+                    FilterChipItem("Split APKs", filterTab == AppFilterTab.SPLIT) { filterTab = AppFilterTab.SPLIT }
                     IconButton(onClick = { showSortSheet = true }, modifier = Modifier.size(32.dp)) {
                         Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = "Sort", modifier = Modifier.size(18.dp))
                     }
+                }
+
+                // Split APKs Explanation Banner
+                if (filterTab == AppFilterTab.SPLIT && showSplitNote) {
+                    SplitInfoNote(onDismiss = { showSplitNote = false })
                 }
 
                 if (!multiSelectMode) {
@@ -363,6 +376,59 @@ fun InstalledAppsScreen(
     }
 }
 
+/**
+ * Explanatory Note describing what Split APKs (Android App Bundles) are.
+ */
+@Composable
+private fun SplitInfoNote(onDismiss: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(SplitBadgeColor.copy(alpha = 0.08f))
+            .padding(12.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Info,
+                contentDescription = "Split info",
+                tint = SplitBadgeColor,
+                modifier = Modifier.size(20.dp)
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "What does 'SPLIT' mean?",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp,
+                    color = SplitBadgeColor
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = "Split APKs (Android App Bundles) are broken into base and configuration APKs (ABI, density, language). To install or share these apps on another device, all split pieces must be packaged together (.apks / .xapk / .zip).",
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            IconButton(
+                onClick = onDismiss,
+                modifier = Modifier.size(20.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Close,
+                    contentDescription = "Dismiss",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun FilterChipItem(label: String, selected: Boolean, onClick: () -> Unit) {
     FilterChip(
@@ -404,17 +470,13 @@ private fun SwipeableAppRow(
             } else if (value == SwipeToDismissBoxValue.EndToStart && currentApp.isFavorite) {
                 pendingAction = true
             }
-            // Always return false so the UI bounces back naturally
             false
         }
     )
 
-    // FIX: Trigger based on pendingAction, not currentValue.
-    // We add a 250ms delay to let the physical spring-back animation finish
-    // before we update the state, guaranteeing zero flickering.
     LaunchedEffect(pendingAction) {
         if (pendingAction) {
-            kotlinx.coroutines.delay(250) // Wait for bounce-back to complete
+            kotlinx.coroutines.delay(250)
             currentOnToggle()
             pendingAction = false
         }
@@ -452,8 +514,6 @@ private fun SwipeableAppRow(
     )
 }
 
-// Make sure you delete the duplicate version of this function in your file!
-// Keep ONLY this version:
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SwipeActionBackground(
@@ -520,74 +580,6 @@ private fun SwipeActionBackground(
     }
 }
 
-
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun SwipeActionBackground(
-    direction: SwipeToDismissBoxValue,
-    willTrigger: Boolean
-) {
-    val isAdd = direction == SwipeToDismissBoxValue.StartToEnd
-    val alignment = if (isAdd) Alignment.CenterStart else Alignment.CenterEnd
-
-    val targetColor = when {
-        !willTrigger -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
-        isAdd -> SwipeGreen
-        else -> SwipeRed
-    }
-
-    val animatedBgColor by animateColorAsState(
-        targetValue = targetColor,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "SwipeBgColor"
-    )
-
-    val iconScale by animateFloatAsState(
-        targetValue = if (willTrigger) 1.2f else 0.9f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessLow
-        ),
-        label = "SwipeIconScale"
-    )
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(animatedBgColor)
-            .padding(horizontal = 24.dp),
-        contentAlignment = alignment
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.scale(iconScale)
-        ) {
-            val icon = if (isAdd) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder
-            val contentColor = if (willTrigger) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
-            val text = when {
-                isAdd && willTrigger -> "Add Favorite"
-                !isAdd && willTrigger -> "Remove"
-                else -> ""
-            }
-
-            if (!isAdd && text.isNotEmpty()) {
-                Text(text, color = contentColor, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-            }
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = contentColor,
-                modifier = Modifier.size(22.dp)
-            )
-            if (isAdd && text.isNotEmpty()) {
-                Text(text, color = contentColor, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-            }
-        }
-    }
-}
-
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun AppRow(
@@ -613,7 +605,9 @@ private fun AppRow(
             fallbackLetter = app.iconLetter,
             fallbackColor = app.iconBg1
         )
+
         Spacer(Modifier.width(14.dp))
+
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = app.appName,
@@ -624,7 +618,6 @@ private fun AppRow(
                 overflow = TextOverflow.Ellipsis
             )
             Spacer(Modifier.height(2.dp))
-            // FIX: Replaced broken newline formatting with a bullet point to match target design
             Text(
                 text = "${app.versionName} • ${app.sizeLabel}",
                 fontSize = 12.sp,
@@ -634,7 +627,12 @@ private fun AppRow(
             )
         }
 
-        // Heart Icon at right end, center vertically
+        // Show SPLIT indicator at the end of the item across ALL tabs
+        if (app.isSplit) {
+            SplitBadgeIndicator(modifier = Modifier.padding(horizontal = 6.dp))
+        }
+
+        // Favorite Heart Icon
         AnimatedVisibility(
             visible = !multiSelectMode && app.isFavorite,
             enter = fadeIn() + scaleIn(initialScale = 0.6f),
@@ -642,7 +640,7 @@ private fun AppRow(
         ) {
             Box(
                 modifier = Modifier
-                    .padding(start = 12.dp)
+                    .padding(start = 6.dp)
                     .size(32.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -655,7 +653,7 @@ private fun AppRow(
             }
         }
 
-        // Checkbox only shown in multi-select mode
+        // Multi-Select Checkbox
         if (multiSelectMode) {
             Checkbox(
                 checked = isSelected,
@@ -663,5 +661,26 @@ private fun AppRow(
                 modifier = Modifier.padding(start = 8.dp)
             )
         }
+    }
+}
+
+/**
+ * Compact Pill/Tag indicator shown on the app row.
+ */
+@Composable
+private fun SplitBadgeIndicator(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(6.dp))
+            .background(Color(0xFF8E24AA).copy(alpha = 0.12f))
+            .padding(horizontal = 7.dp, vertical = 3.dp)
+    ) {
+        Text(
+            text = "Split",
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFF8E24AA),
+            letterSpacing = 0.5.sp
+        )
     }
 }

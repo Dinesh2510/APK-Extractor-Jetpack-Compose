@@ -19,12 +19,13 @@ data class InstalledAppUi(
     val sizeBytes: Long,
     val isSystemApp: Boolean,
     val isFavorite: Boolean = false,
+    val isSplit: Boolean = false, // <-- Add this property
     val iconBg1: Color,
     val iconBg2: Color? = null, // for gradient badges like Instagram
     val iconLetter: String      // fallback letter shown in the colored badge
 )
 
-enum class AppFilterTab { ALL, USER, SYSTEM }
+enum class AppFilterTab { ALL, USER, SYSTEM,SPLIT }
 
 enum class SortOption(val label: String) {
     NAME_ASC("Name (A-Z)"),
@@ -41,7 +42,15 @@ data class ExtractedFileUi(
     val dateLabel: String,
     val iconBg1: Color,
     val iconBg2: Color? = null,
-    val iconLetter: String
+    val iconLetter: String,
+    // Add these fields to hold the real data
+    val packageName: String = "",
+    val versionName: String = "1.0",
+    val versionCode: String = "1",
+    val targetSdk: String = "34",
+    val minSdk: String = "26",
+    val isSplit: Boolean = false,
+    val isPlayStore: Boolean = false
 )
 
 sealed class ExtractionUiState {
@@ -63,23 +72,3 @@ sealed class ExtractionUiState {
 }
 
 // Sample data generator — replace with real PackageManager-backed repository.
-object SampleData {
-    val apps = listOf(
-        InstalledAppUi("com.whatsapp", "WhatsApp", "v2.24.10.77", "85 MB", 85_000_000, false, true, Color(0xFF25D366), iconLetter = "W"),
-        InstalledAppUi("com.instagram.android", "Instagram", "v356.0.0.45.89", "72 MB", 72_000_000, false, true, Color(0xFFE1306C), Color(0xFFF77737), "I"),
-        InstalledAppUi("com.google.android.youtube", "YouTube", "v19.34.42", "145 MB", 145_000_000, false, false, Color(0xFFFF0000), iconLetter = "Y"),
-        InstalledAppUi("com.android.chrome", "Chrome", "v129.0.6668.58", "110 MB", 110_000_000, false, false, Color(0xFF4285F4), iconLetter = "C"),
-        InstalledAppUi("com.google.android.gm", "Gmail", "v2024.08.18.72", "95 MB", 95_000_000, false, false, Color(0xFFEA4335), iconLetter = "G"),
-        InstalledAppUi("com.google.android.apps.maps", "Google Maps", "v11.136.0101", "84 MB", 84_000_000, false, false, Color(0xFF34A853), iconLetter = "M"),
-        InstalledAppUi("org.telegram.messenger", "Telegram", "v10.12.3", "68 MB", 68_000_000, false, false, Color(0xFF29A9EB), iconLetter = "T"),
-    )
-
-    val extractedFiles = listOf(
-        ExtractedFileUi("WhatsApp_2.24.10.77.apk", "WhatsApp", "85 MB", "11 Sept 2026", Color(0xFF25D366), iconLetter = "W"),
-        ExtractedFileUi("Instagram_356.0.0.45.89.apk", "Instagram", "72 MB", "11 Sept 2026", Color(0xFFE1306C), Color(0xFFF77737), "I"),
-        ExtractedFileUi("YouTube_19.34.42.apk", "YouTube", "145 MB", "10 Sept 2026", Color(0xFFFF0000), iconLetter = "Y"),
-        ExtractedFileUi("Chrome_129.0.6668.58.apk", "Chrome", "110 MB", "10 Sept 2026", Color(0xFF4285F4), iconLetter = "C"),
-        ExtractedFileUi("Gmail_2024.08.18.apk", "Gmail", "95 MB", "9 Sept 2026", Color(0xFFEA4335), iconLetter = "G"),
-        ExtractedFileUi("Maps_11.136.0101.apk", "Google Maps", "84 MB", "8 Sept 2026", Color(0xFF34A853), iconLetter = "M"),
-    )
-}

@@ -20,7 +20,10 @@ import androidx.documentfile.provider.DocumentFile
 import com.app.apkextractor.data.local.AppDatabase
 import com.app.apkextractor.data.local.AppPreferences
 import com.app.apkextractor.data.local.ExtractionHistoryEntity
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.withContext
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
@@ -57,6 +60,7 @@ class ApkRepository(
             .mapNotNull { appInfo -> toUiModel(pm, appInfo, favoritePackages) }
             .sortedBy { it.appName.lowercase() }
     }
+
     private val apkInstaller = ApkInstaller(context)
 
     suspend fun installApk(fileUri: Uri, fileName: String): Result<Unit> {
@@ -65,6 +69,7 @@ class ApkRepository(
         }
         return apkInstaller.install(fileUri, fileName)
     }
+
     private fun toUiModel(
         pm: PackageManager,
         appInfo: ApplicationInfo,
@@ -80,7 +85,11 @@ class ApkRepository(
         val versionName = packageInfo.versionName ?: "1.0"
         val badgeColors = badgeColorFor(appInfo.packageName)
         val totalSize = file.length() + (appInfo.splitSourceDirs?.sumOf { File(it).length() } ?: 0L)
+// Inside your package extraction / query loop in ApkRepository:
 
+// An app is a Split APK if splitSourceDirs is not null and not empty
+        val isSplitApk = !appInfo.splitSourceDirs.isNullOrEmpty() ||
+                !packageInfo.splitNames.isNullOrEmpty()
         InstalledAppUi(
             packageName = appInfo.packageName,
             appName = pm.getApplicationLabel(appInfo).toString(),
@@ -91,6 +100,7 @@ class ApkRepository(
             isFavorite = appInfo.packageName in favoritePackages,
             iconBg1 = badgeColors.first,
             iconBg2 = badgeColors.second,
+            isSplit = isSplitApk ,
             iconLetter = pm.getApplicationLabel(appInfo).toString().take(1).uppercase()
         )
     } catch (e: Exception) {
@@ -153,64 +163,97 @@ class ApkRepository(
             val fileName = "${safeName}_$versionStr.$extension"
 
             destTree.findFile(fileName)?.delete()
-            destTree.findFile(fileName)?.delete()
-// also clean up leftovers from the old buggy version
+            // clean up leftovers from the old buggy version
             destTree.findFile("$fileName.zip")?.delete()
 
             val newFile = destTree.createFile(mimeType, fileName)
                 ?: return@withContext Result.failure(Exception("Could not create target file"))
 
-// If the provider changed the name, force it back
+            // If the provider changed the name, force it back
             if (newFile.name != fileName) {
                 newFile.renameTo(fileName)
             }
             var totalBytesCopied = 0L
 
-            if (isSplit) {
-                val allFiles = mutableListOf(File(sourceApkPath))
-                splitDirs?.forEach { allFiles.add(File(it)) }
-                val totalBytes = allFiles.sumOf { it.length() }.coerceAtLeast(1L)
+            try {
+                if (isSplit) {
+                    val allFiles = mutableListOf(File(sourceApkPath))
+                    splitDirs?.forEach { allFiles.add(File(it)) }
+                    val totalBytes = allFiles.sumOf { it.length() }.coerceAtLeast(1L)
 
-                context.contentResolver.openOutputStream(newFile.uri, "wt")?.use { rawOut ->
-                    ZipOutputStream(BufferedOutputStream(rawOut)).use { zipOut ->
-                        val buffer = ByteArray(64 * 1024)
-                        for (file in allFiles) {
-                            val entry = ZipEntry(file.name)
-                            zipOut.putNextEntry(entry)
-                            BufferedInputStream(FileInputStream(file)).use { inStream ->
+                    context.contentResolver.openOutputStream(newFile.uri, "wt")?.use { rawOut ->
+                        ZipOutputStream(BufferedOutputStream(rawOut)).use { zipOut ->
+                            val buffer = ByteArray(64 * 1024)
+                            for (file in allFiles) {
+                                val entry = ZipEntry(file.name)
+                                zipOut.putNextEntry(entry)
+                                BufferedInputStream(FileInputStream(file)).use { inStream ->
+                                    var count: Int
+                                    while (inStream.read(buffer).also { count = it } != -1) {
+                                        ensureActive() // Throw CancellationException if canceled
+                                        zipOut.write(buffer, 0, count)
+                                        totalBytesCopied += count
+                                        val percent = ((totalBytesCopied * 100) / totalBytes).toInt()
+                                        onProgress(percent.coerceIn(0, 100))
+                                    }
+                                }
+                                zipOut.closeEntry()
+                            }
+                            zipOut.flush()
+                        }
+                    } ?: throw Exception("Cannot open destination stream")
+                } else {
+                    val sourceFile = File(sourceApkPath)
+                    val totalBytes = sourceFile.length().coerceAtLeast(1L)
+
+                    context.contentResolver.openOutputStream(newFile.uri, "wt")?.use { rawOut ->
+                        BufferedOutputStream(rawOut).use { outStream ->
+                            BufferedInputStream(FileInputStream(sourceFile)).use { inStream ->
+                                val buffer = ByteArray(64 * 1024)
                                 var count: Int
                                 while (inStream.read(buffer).also { count = it } != -1) {
-                                    zipOut.write(buffer, 0, count)
+                                    ensureActive() // Throw CancellationException if canceled
+                                    outStream.write(buffer, 0, count)
                                     totalBytesCopied += count
                                     val percent = ((totalBytesCopied * 100) / totalBytes).toInt()
                                     onProgress(percent.coerceIn(0, 100))
                                 }
+                                outStream.flush()
                             }
-                            zipOut.closeEntry()
                         }
-                        zipOut.flush()
-                    }
-                } ?: return@withContext Result.failure(Exception("Cannot open destination stream"))
-            } else {
-                val sourceFile = File(sourceApkPath)
-                val totalBytes = sourceFile.length().coerceAtLeast(1L)
-
-                context.contentResolver.openOutputStream(newFile.uri, "wt")?.use { rawOut ->
-                    BufferedOutputStream(rawOut).use { outStream ->
-                        BufferedInputStream(FileInputStream(sourceFile)).use { inStream ->
-                            val buffer = ByteArray(64 * 1024)
-                            var count: Int
-                            while (inStream.read(buffer).also { count = it } != -1) {
-                                outStream.write(buffer, 0, count)
-                                totalBytesCopied += count
-                                val percent = ((totalBytesCopied * 100) / totalBytes).toInt()
-                                onProgress(percent.coerceIn(0, 100))
-                            }
-                            outStream.flush()
-                        }
-                    }
-                } ?: return@withContext Result.failure(Exception("Cannot open destination stream"))
+                    } ?: throw Exception("Cannot open destination stream")
+                }
+            } catch (e: Exception) {
+                // If it was cancelled, delete the half-created file!
+                if (e is CancellationException) {
+                    newFile.delete()
+                    throw e
+                }
+                throw e
             }
+
+            // Get the REAL package info directly from the source APK while we still have its path
+            val packageInfo = pm.getPackageArchiveInfo(sourceApkPath, 0)
+            val derivedPackageName = packageInfo?.packageName ?: app.packageName
+            val derivedVersionName = packageInfo?.versionName ?: app.versionName
+            val derivedVersionCode = packageInfo?.let {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) it.longVersionCode.toString() else it.versionCode.toString()
+            } ?: "1"
+            val derivedMinSdk = packageInfo?.applicationInfo?.let {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) it.minSdkVersion.toString() else "26"
+            } ?: "26"
+            val derivedTargetSdk = packageInfo?.applicationInfo?.targetSdkVersion?.toString() ?: "34"
+
+            // --- Detect Play Store Installation ---
+            val installer = try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    pm.getInstallSourceInfo(app.packageName).installingPackageName
+                } else {
+                    @Suppress("DEPRECATION")
+                    pm.getInstallerPackageName(app.packageName)
+                }
+            } catch (e: Exception) { null }
+            val isFromPlayStore = installer == "com.android.vending"
 
             val extracted = ExtractedFileUi(
                 fileName = fileName,
@@ -219,7 +262,14 @@ class ApkRepository(
                 dateLabel = SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date()),
                 iconBg1 = app.iconBg1,
                 iconBg2 = app.iconBg2,
-                iconLetter = app.iconLetter
+                iconLetter = app.iconLetter,
+                packageName = derivedPackageName,
+                versionName = derivedVersionName,
+                versionCode = derivedVersionCode,
+                minSdk = derivedMinSdk,
+                targetSdk = derivedTargetSdk,
+                isSplit = isSplit,
+                isPlayStore = isFromPlayStore
             )
 
             database.extractionHistoryDao().insert(
@@ -227,13 +277,22 @@ class ApkRepository(
                     fileName = extracted.fileName,
                     appName = extracted.appName,
                     sizeLabel = extracted.sizeLabel,
-                    dateLabel = extracted.dateLabel
+                    dateLabel = extracted.dateLabel,
+                    packageName = extracted.packageName,
+                    versionName = extracted.versionName,
+                    versionCode = extracted.versionCode,
+                    minSdk = extracted.minSdk,
+                    targetSdk = extracted.targetSdk,
+                    isSplit = extracted.isSplit,
+                    isPlayStore = extracted.isPlayStore
                 )
             )
             database.extractionHistoryDao().trimToLimit()
 
             Result.success(extracted)
         } catch (e: Exception) {
+            // Re-throw CancellationException up to the coroutine loop, wrap other exceptions
+            if (e is CancellationException) throw e
             Result.failure(e)
         }
     }
@@ -244,26 +303,42 @@ class ApkRepository(
             if (destinationTreeUri == null) return@withContext emptyList()
             val tree = DocumentFile.fromTreeUri(context, destinationTreeUri) ?: return@withContext emptyList()
 
+            // Fetch the history to use as a lookup table for the APK metadata
+            val historyList = database.extractionHistoryDao().getHistory().firstOrNull() ?: emptyList()
+            val historyMap = historyList.associateBy { it.fileName }
+
             tree.listFiles()
                 .filter { doc ->
                     val name = doc.name ?: ""
                     name.endsWith(".apk", true) ||
                             name.endsWith(".apks", true) ||
-                            name.endsWith(".apks.zip", true)   // legacy files from the old bug
+                            name.endsWith(".apks.zip", true)
                 }
                 .mapNotNull { doc ->
                     val name = doc.name ?: return@mapNotNull null
-                    val cleanName = name.removeSuffix(".zip")          // "X_1.0.apks.zip" -> "X_1.0.apks"
+                    val cleanName = name.removeSuffix(".zip")
                     val appName = cleanName.substringBeforeLast(".").substringBeforeLast("_").replace("_", " ")
                     val colors = badgeColorFor(appName)
+
+                    // Look up the file in history to restore its true metadata
+                    val historyMeta = historyMap[name]
+
                     ExtractedFileUi(
                         fileName = name,
-                        appName = appName,
+                        appName = historyMeta?.appName ?: appName,
                         sizeLabel = formatSize(doc.length()),
                         dateLabel = SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date(doc.lastModified())),
                         iconBg1 = colors.first,
                         iconBg2 = colors.second,
-                        iconLetter = appName.take(1).uppercase()
+                        iconLetter = appName.take(1).uppercase(),
+                        // Apply the real data from the database, or fallbacks if it's an old file
+                        packageName = historyMeta?.packageName ?: appName.lowercase().replace(" ", "."),
+                        versionName = historyMeta?.versionName ?: "1.0",
+                        versionCode = historyMeta?.versionCode ?: "1",
+                        minSdk = historyMeta?.minSdk ?: "26",
+                        targetSdk = historyMeta?.targetSdk ?: "34",
+                        isSplit = historyMeta?.isSplit ?: cleanName.endsWith(".apks"),
+                        isPlayStore = historyMeta?.isPlayStore ?: false
                     ) to doc.uri
                 }
                 .sortedByDescending { (_, uri) -> DocumentFile.fromSingleUri(context, uri)?.lastModified() ?: 0 }
@@ -301,24 +376,6 @@ class ApkRepository(
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         })
     }
-
-   /* fun installApk(fileUri: Uri) {
-        try {
-            val intent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(fileUri, "application/vnd.android.package-archive")
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-            val resInfoList = context.packageManager.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY)
-            for (resolveInfo in resInfoList) {
-                val packageName = resolveInfo.activityInfo.packageName
-                context.grantUriPermission(packageName, fileUri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-            context.startActivity(intent)
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
-    }*/
 
     fun openApp(packageName: String) {
         context.packageManager.getLaunchIntentForPackage(packageName)?.let {

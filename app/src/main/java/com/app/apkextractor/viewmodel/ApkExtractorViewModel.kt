@@ -22,6 +22,8 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
@@ -31,6 +33,9 @@ class ApkExtractorViewModel(app: Application) : AndroidViewModel(app) {
     private val preferences = AppPreferences(app)
     private val database = AppDatabase.getInstance(app)
     private val repo = ApkRepository(app, preferences, database)
+
+    // Store reference to extraction job so we can cancel it
+    private var extractionJob: Job? = null
 
     // ── Settings ──────────────────────────────────────────────────
     val themeMode: StateFlow<ThemeMode> = repo.themeMode
@@ -159,7 +164,9 @@ class ApkExtractorViewModel(app: Application) : AndroidViewModel(app) {
 
     // ── Extraction flow ──────────────────────────────────────────
     fun extractApps(apps: List<InstalledAppUi>, destinationTreeUri: Uri) {
-        viewModelScope.launch {
+        extractionJob?.cancel() // Cancel any ongoing extraction if a new one starts
+
+        extractionJob = viewModelScope.launch {
             for (app in apps) {
                 _extractionState.value = ExtractionUiState.InProgress(
                     currentAppName = app.appName,
@@ -186,6 +193,9 @@ class ApkExtractorViewModel(app: Application) : AndroidViewModel(app) {
                         savedPath = extractionFolderLabel.value
                     )
                 }.onFailure { error ->
+                    if (error is CancellationException) {
+                        throw error // Rethrow to break the coroutine normally
+                    }
                     _extractionState.value = ExtractionUiState.Failed(
                         appName = app.appName,
                         reason = error.message ?: "Unknown error occurred"
@@ -198,6 +208,8 @@ class ApkExtractorViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun resetExtractionState() {
+        extractionJob?.cancel() // Explicitly stop extraction
+        extractionJob = null
         _extractionState.value = ExtractionUiState.Idle
     }
 
@@ -222,7 +234,9 @@ class ApkExtractorViewModel(app: Application) : AndroidViewModel(app) {
             refreshExtractedFiles()
         }
     }
-
+    val splitCount: StateFlow<Int> = allApps
+        .map { list -> list.count { it.isSplit } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, 0)
     fun getFreeStorageLabel(): String = repo.getFreeStorageLabel()
     fun isStorageLow(): Boolean = repo.isStorageLow()
 

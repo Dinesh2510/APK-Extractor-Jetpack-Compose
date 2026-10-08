@@ -25,5 +25,13 @@ data class ExtractionHistoryEntity(
     val appName: String,
     val sizeLabel: String,
     val dateLabel: String,
-    val timestampMillis: Long = System.currentTimeMillis()
+    val timestampMillis: Long = System.currentTimeMillis(),
+    // Add these fields to persist the data in Room
+    val packageName: String = "",
+    val versionName: String = "1.0",
+    val versionCode: String = "1",
+    val targetSdk: String = "34",
+    val minSdk: String = "26",
+    val isSplit: Boolean = false,
+    val isPlayStore: Boolean = false
 )

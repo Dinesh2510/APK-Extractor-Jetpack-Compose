@@ -47,13 +47,13 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.app.apkextractor.data.ExtractedFileUi
-import com.app.apkextractor.data.SampleData
 import com.app.apkextractor.ui.components.ApkAlertDialog
 import com.app.apkextractor.ui.components.AppIconBadge
 import com.app.apkextractor.ui.components.AppIconImage
 import com.app.apkextractor.ui.components.EmptyState
 import com.app.apkextractor.ui.components.StorageWarningBanner
 import com.app.apkextractor.ui.theme.ApkColors
+import androidx.activity.compose.BackHandler
 
 // ────────────────────────────────────────────────────────────────
 // 7. EXTRACTION PROGRESS
@@ -67,6 +67,29 @@ fun ExtractionProgressScreen(
     onCancel: () -> Unit,
     packageName: String? = null
 ) {
+    var showCancelDialog by remember { mutableStateOf(false) }
+
+    // Intercept physical hardware back button
+    BackHandler {
+        showCancelDialog = true
+    }
+
+    // Show warning dialog if user tries to go back or cancel
+    if (showCancelDialog) {
+        ApkAlertDialog(
+            icon = Icons.Filled.Warning,
+            iconTint = ApkColors.Warning,
+            title = "Cancel Extraction?",
+            message = "Are you sure you want to stop? The extraction process will be cancelled and the incomplete file will be discarded.",
+            confirmLabel = "Stop",
+            onConfirm = {
+                showCancelDialog = false
+                onCancel() // Actually cancel it now
+            },
+            onDismiss = { showCancelDialog = false }
+        )
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -76,17 +99,27 @@ fun ExtractionProgressScreen(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onCancel) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
-            Text("Extracting APK", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+            // Hook top back arrow to the dialog
+            IconButton(onClick = { showCancelDialog = true }) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+            }
+            Text("Extracting APK", fontWeight = FontWeight.Bold, fontSize = 17.sp,color = MaterialTheme.colorScheme.onSurface)
         }
 
         Spacer(Modifier.weight(1f))
 
+        // Show the real app icon during progress
         if (packageName != null) {
-            AppIconImage(packageName, appName.take(1), iconBg, size = 72.dp)
+            AppIconImage(
+                packageName = packageName,
+                fallbackLetter = appName.take(1),
+                fallbackColor = iconBg,
+                size = 72.dp
+            )
         } else {
             AppIconBadge(appName.take(1), iconBg, size = 72.dp)
         }
+
         Spacer(Modifier.height(16.dp))
         Text(appName, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurface)
         Text(versionName, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -110,8 +143,9 @@ fun ExtractionProgressScreen(
 
         Spacer(Modifier.weight(1f))
 
+        // Hook bottom cancel button to the dialog
         OutlinedButton(
-            onClick = onCancel,
+            onClick = { showCancelDialog = true },
             modifier = Modifier.fillMaxWidth().height(50.dp),
             shape = RoundedCornerShape(16.dp)
         ) { Text("Cancel") }
@@ -129,7 +163,7 @@ fun ExtractionSuccessScreen(
     onOpenFolder: () -> Unit,
     onShare: () -> Unit,
     onDone: () -> Unit,
-    packageName: String? = null
+    packageName: String? = null // Kept so AppNavGraph doesn't break, but no longer needed
 ) {
     Column(
         modifier = Modifier
@@ -158,11 +192,13 @@ fun ExtractionSuccessScreen(
                 .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (packageName != null) {
-                AppIconImage(packageName, extractedFile.iconLetter, extractedFile.iconBg1, size = 48.dp)
-            } else {
-                AppIconBadge(extractedFile.iconLetter, extractedFile.iconBg1, extractedFile.iconBg2)
-            }
+            // Show the real app icon using the newly added packageName field inside ExtractedFileUi
+            AppIconImage(
+                packageName = extractedFile.packageName,
+                fallbackLetter = extractedFile.iconLetter,
+                fallbackColor = extractedFile.iconBg1,
+                size = 48.dp
+            )
             Spacer(Modifier.width(12.dp))
             Column {
                 Text(extractedFile.appName, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
@@ -218,7 +254,6 @@ fun ExtractionSuccessScreen(
         Spacer(Modifier.height(10.dp))
     }
 }
-
 @Composable
 fun ExtractionFailedScreen(
     appName: String,
@@ -363,13 +398,30 @@ fun ExtractedFilesScreenReal(
             containerColor = MaterialTheme.colorScheme.surface
         ) {
             val (file, uri) = selectedFileForSheet!!
+            val context = LocalContext.current // Add this to launch the intent
+
             ExtractedFileDetailsSheet(
                 file = file,
                 uri = uri,
                 onShare = { onShare(uri); selectedFileForSheet = null },
                 onInstall = { onInstall(uri, file.fileName); selectedFileForSheet = null },
                 onDelete = { fileToDelete = file to uri; selectedFileForSheet = null },
-                onUninstall = { /* Trigger App Uninstall intent if applicable */ }
+                onUninstall = { /* Trigger App Uninstall */ },
+                // ADD THE PLAY STORE ACTION:
+                onOpenPlayStore = {
+                    try {
+                        val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse("market://details?id=${file.packageName}")).apply {
+                            addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        context.startActivity(intent)
+                    } catch (e: Exception) {
+                        val webIntent = android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=${file.packageName}")).apply {
+                            addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        context.startActivity(webIntent)
+                    }
+                    selectedFileForSheet = null
+                }
             )
         }
     }
@@ -543,7 +595,12 @@ private fun SwipeableExtractedFileRow(
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                AppIconBadge(file.iconLetter, file.iconBg1, file.iconBg2, size = 48.dp)
+                AppIconImage(
+                    packageName = file.packageName,
+                    fallbackLetter = file.iconLetter,
+                    fallbackColor = file.iconBg1,
+                    size = 48.dp
+                )
                 Spacer(Modifier.width(16.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(file.fileName, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -563,49 +620,26 @@ private fun ExtractedFileDetailsSheet(
     onShare: () -> Unit,
     onInstall: () -> Unit,
     onDelete: () -> Unit,
-    onUninstall: () -> Unit
+    onUninstall: () -> Unit,
+    onOpenPlayStore: () -> Unit
 ) {
-    val context = LocalContext.current
-
-    // Dynamically query PackageInfo from the extracted file/URI
-    val packageInfo = remember(uri) {
-        try {
-            val path = uri.path?.let { p ->
-                if (p.contains(":")) p.substringAfter(":") else p
-            }
-            if (path != null) {
-                context.packageManager.getPackageArchiveInfo(path, 0)
-            } else null
-        } catch (e: Exception) {
-            null
-        }
-    }
-
-    val derivedPackageName = packageInfo?.packageName ?: file.appName.lowercase().replace(" ", ".")
-//    val derivedVersionName = packageInfo?.versionName ?: file.versionName.ifEmpty { "1.0" }
-    val derivedVersionName = packageInfo?.versionName ?: "1.0"
-    val derivedVersionCode = packageInfo?.let {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) it.longVersionCode.toString() else it.versionCode.toString()
-    } ?: "1"
-
-    val minSdk = packageInfo?.applicationInfo?.let {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) it.minSdkVersion.toString() else null
-    } ?: "26"
-
-    val targetSdk = packageInfo?.applicationInfo?.targetSdkVersion?.toString() ?: "34"
-
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 20.dp, vertical = 8.dp)
     ) {
-        // Sheet Header
+        // Sheet Header (This restores the Icon and Title)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            AppIconBadge(file.iconLetter, file.iconBg1, file.iconBg2, size = 56.dp)
+            AppIconImage(
+                packageName = file.packageName,
+                fallbackLetter = file.iconLetter,
+                fallbackColor = file.iconBg1,
+                size = 56.dp
+            )
             Spacer(Modifier.width(16.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(file.appName, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurface)
-                Text(derivedPackageName, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(file.packageName, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
 
@@ -617,12 +651,13 @@ private fun ExtractedFileDetailsSheet(
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             SheetDetailRow("APK Source-Uri", uri.toString())
             SheetDetailRow("APK file name", file.fileName)
+            SheetDetailRow("APK Type", if (file.isSplit) "Split APK (APKS)" else "Base APK")
             SheetDetailRow("APK size", file.sizeLabel)
             SheetDetailRow("Created on", file.dateLabel)
-            SheetDetailRow("Min SDK", minSdk)
-            SheetDetailRow("Target SDK", targetSdk)
-            SheetDetailRow("Version name", derivedVersionName)
-            SheetDetailRow("Version number", derivedVersionCode)
+            SheetDetailRow("Min SDK", file.minSdk)
+            SheetDetailRow("Target SDK", file.targetSdk)
+            SheetDetailRow("Version name", file.versionName)
+            SheetDetailRow("Version number", file.versionCode)
         }
 
         Spacer(Modifier.height(24.dp))
@@ -638,6 +673,12 @@ private fun ExtractedFileDetailsSheet(
         ) {
             SheetActionButton(Icons.Filled.Share, "Share", onShare)
             SheetActionButton(Icons.Filled.Android, "Install", onInstall)
+
+            // CONDITIONALLY SHOW PLAY STORE BUTTON
+            if (file.isPlayStore) {
+                SheetActionButton(Icons.Filled.Shop, "Play Store", onOpenPlayStore)
+            }
+
             SheetActionButton(Icons.Filled.Delete, "Delete", onDelete)
             SheetActionButton(Icons.Filled.Close, "Uninstall", onUninstall)
         }
