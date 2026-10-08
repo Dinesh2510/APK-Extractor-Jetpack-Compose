@@ -232,7 +232,7 @@ fun InstalledAppsScreen(
 
                 if (!multiSelectMode) {
                     Text(
-                        "Swipe right to add (Green) • Swipe left to remove (Red)",
+                        "Swipe right to add  • Swipe left to remove",
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
@@ -395,40 +395,40 @@ private fun SwipeableAppRow(
     val currentApp by rememberUpdatedState(app)
     val currentOnToggle by rememberUpdatedState(onFavoriteToggled)
 
+    var pendingAction by remember { mutableStateOf(false) }
+
     val dismissState = rememberSwipeToDismissBoxState(
-        positionalThreshold = { totalDistance -> totalDistance * 0.35f },
         confirmValueChange = { value ->
-            when (value) {
-                SwipeToDismissBoxValue.StartToEnd -> {
-                    if (!currentApp.isFavorite) {
-                        haptics.trigger(AppHaptic.GestureEnd)
-                        currentOnToggle()
-                    }
-                    false
-                }
-                SwipeToDismissBoxValue.EndToStart -> {
-                    if (currentApp.isFavorite) {
-                        haptics.trigger(AppHaptic.GestureEnd)
-                        currentOnToggle()
-                    }
-                    false
-                }
-                SwipeToDismissBoxValue.Settled -> false
+            if (value == SwipeToDismissBoxValue.StartToEnd && !currentApp.isFavorite) {
+                pendingAction = true
+            } else if (value == SwipeToDismissBoxValue.EndToStart && currentApp.isFavorite) {
+                pendingAction = true
             }
+            // Always return false so the UI bounces back naturally
+            false
         }
     )
 
+    // FIX: Trigger based on pendingAction, not currentValue.
+    // We add a 250ms delay to let the physical spring-back animation finish
+    // before we update the state, guaranteeing zero flickering.
+    LaunchedEffect(pendingAction) {
+        if (pendingAction) {
+            kotlinx.coroutines.delay(250) // Wait for bounce-back to complete
+            currentOnToggle()
+            pendingAction = false
+        }
+    }
+
     val willTrigger = dismissState.targetValue != SwipeToDismissBoxValue.Settled
     LaunchedEffect(willTrigger) {
-        if (willTrigger) {
-            haptics.trigger(AppHaptic.GestureEnd)
-        }
+        if (willTrigger) haptics.trigger(AppHaptic.GestureEnd)
     }
 
     SwipeToDismissBox(
         state = dismissState,
-        enableDismissFromStartToEnd = !app.isFavorite,
-        enableDismissFromEndToStart = app.isFavorite,
+        enableDismissFromStartToEnd = true,
+        enableDismissFromEndToStart = true,
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 2.dp)
@@ -436,7 +436,8 @@ private fun SwipeableAppRow(
         backgroundContent = {
             SwipeActionBackground(
                 direction = dismissState.dismissDirection,
-                willTrigger = willTrigger
+                willTrigger = willTrigger,
+                isFavorite = app.isFavorite
             )
         },
         content = {
@@ -450,6 +451,76 @@ private fun SwipeableAppRow(
         }
     )
 }
+
+// Make sure you delete the duplicate version of this function in your file!
+// Keep ONLY this version:
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SwipeActionBackground(
+    direction: SwipeToDismissBoxValue,
+    willTrigger: Boolean,
+    isFavorite: Boolean
+) {
+    val isAdd = direction == SwipeToDismissBoxValue.StartToEnd
+    val alignment = if (isAdd) Alignment.CenterStart else Alignment.CenterEnd
+
+    val targetColor = when {
+        direction == SwipeToDismissBoxValue.Settled -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+        isAdd && !isFavorite -> SwipeGreen
+        !isAdd && isFavorite -> SwipeRed
+        else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+    }
+
+    val animatedBgColor by animateColorAsState(
+        targetValue = targetColor,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "SwipeBgColor"
+    )
+
+    val iconScale by animateFloatAsState(
+        targetValue = if (willTrigger) 1.2f else 0.9f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessLow
+        ),
+        label = "SwipeIconScale"
+    )
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(animatedBgColor)
+            .padding(horizontal = 24.dp),
+        contentAlignment = alignment
+    ) {
+        if ((isAdd && !isFavorite) || (!isAdd && isFavorite)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.scale(iconScale)
+            ) {
+                val icon = if (isAdd) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder
+                val contentColor = Color.White
+                val text = if (isAdd) "Add Favorite" else "Remove"
+
+                if (!isAdd) {
+                    Text(text, color = contentColor, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                }
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = contentColor,
+                    modifier = Modifier.size(22.dp)
+                )
+                if (isAdd) {
+                    Text(text, color = contentColor, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                }
+            }
+        }
+    }
+}
+
+
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
