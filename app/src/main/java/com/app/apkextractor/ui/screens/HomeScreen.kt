@@ -8,7 +8,14 @@
  */
 
 package com.app.apkextractor.ui.screens
-
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.getValue
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -62,7 +69,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeDashboardScreen(
@@ -119,6 +125,31 @@ fun HomeDashboardScreen(
     val websiteColor = Color(0xFF2563EB)
     val linkedinColor = Color(0xFF0A66C2)
     val supportColor = Color(0xFF10B981)
+
+    // ── Banner Animation Setup ──
+    val infiniteTransition = rememberInfiniteTransition(label = "bannerAnimation")
+
+    // Smooth vertical float animation
+    val offsetY by infiniteTransition.animateFloat(
+        initialValue = -4f,
+        targetValue = 4f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1500, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "floatAnimation"
+    )
+
+    // Subtle glow/alpha pulse animation
+    val pulseAlpha by infiniteTransition.animateFloat(
+        initialValue = 0.85f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1500, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "pulseAnimation"
+    )
 
     Scaffold(
         topBar = {
@@ -179,11 +210,13 @@ fun HomeDashboardScreen(
                         )
                     }
 
+                    // ── Animated Logo Box ──
                     Box(
                         modifier = Modifier
+                            .offset(y = offsetY.dp) // Applies the float animation
                             .size(76.dp)
                             .clip(RoundedCornerShape(16.dp))
-                            .background(Color(0xFF16A34A).copy(alpha = 0.95f)),
+                            .background(Color(0xFF16A34A).copy(alpha = pulseAlpha)), // Applies the pulse animation
                         contentAlignment = Alignment.Center
                     ) {
                         Column(

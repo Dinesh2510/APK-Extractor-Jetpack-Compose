@@ -98,7 +98,8 @@ fun FavoritesScreen(
     favorites: List<InstalledAppUi>,
     onBack: () -> Unit,
     onAppClick: (InstalledAppUi) -> Unit,
-    onUnfavorite: (InstalledAppUi) -> Unit
+    onUnfavorite: (InstalledAppUi) -> Unit,
+    onUndo: (InstalledAppUi) -> Unit = onUnfavorite
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -137,11 +138,7 @@ fun FavoritesScreen(
         containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
         if (favorites.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .padding(padding)
-                    .fillMaxSize()
-            ) {
+            Box(modifier = Modifier.padding(padding).fillMaxSize()) {
                 EmptyState(
                     icon = Icons.Filled.FavoriteBorder,
                     title = "No favorites yet",
@@ -149,21 +146,17 @@ fun FavoritesScreen(
                 )
             }
         } else {
-            LazyColumn(
-                modifier = Modifier
-                    .padding(padding)
-                    .fillMaxSize()
-            ) {
-                items(
-                    items = favorites,
-                    key = { it.packageName }
-                ) { app ->
+            LazyColumn(modifier = Modifier.padding(padding).fillMaxSize()) {
+                items(items = favorites, key = { it.packageName }) { app ->
                     SwipeToRemoveFavoriteRow(
                         app = app,
+                        modifier = Modifier.animateItem(),
                         onClick = { onAppClick(app) },
                         onRemove = {
                             onUnfavorite(app)
                             scope.launch {
+                                // Don't let snackbars pile up on fast swipes
+                                snackbarHostState.currentSnackbarData?.dismiss()
                                 val result = snackbarHostState.showSnackbar(
                                     message = "Removed ${app.appName} from Favorites",
                                     actionLabel = "Undo",
@@ -171,15 +164,13 @@ fun FavoritesScreen(
                                     duration = SnackbarDuration.Short
                                 )
                                 if (result == SnackbarResult.ActionPerformed) {
-                                    onUnfavorite(app)
+                                    onUndo(app)
                                 }
                             }
                         }
                     )
                 }
-                item(key = "fav_spacer") {
-                    Spacer(Modifier.height(40.dp))
-                }
+                item(key = "fav_spacer") { Spacer(Modifier.height(40.dp)) }
             }
         }
     }
@@ -190,29 +181,31 @@ fun FavoritesScreen(
 private fun SwipeToRemoveFavoriteRow(
     app: InstalledAppUi,
     onClick: () -> Unit,
-    onRemove: () -> Unit
+    onRemove: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val haptics = rememberHapticController()
-    val currentApp by rememberUpdatedState(app)
     val currentOnRemove by rememberUpdatedState(onRemove)
 
-    val dismissState = rememberSwipeToDismissBoxState(
-        positionalThreshold = { totalDistance -> totalDistance * 0.38f },
-        confirmValueChange = { value ->
-            if (value == SwipeToDismissBoxValue.EndToStart) {
-                haptics.trigger(AppHaptic.GestureEnd)
-                currentOnRemove()
-                true
-            } else {
-                false
-            }
+    // Guard: remove can only ever run once for this row
+    var removed by remember { mutableStateOf(false) }
+    val removeOnce = {
+        if (!removed) {
+            removed = true
+            currentOnRemove()
         }
+    }
+
+    // Default confirm behaviour (always allow). No side effects in here.
+    val dismissState = rememberSwipeToDismissBoxState(
+        positionalThreshold = { totalDistance -> totalDistance * 0.38f }
     )
 
-    val willTrigger = dismissState.targetValue == SwipeToDismissBoxValue.EndToStart
-    LaunchedEffect(willTrigger) {
-        if (willTrigger) {
+    // Runs once when the swipe has fully settled at the dismissed position
+    LaunchedEffect(dismissState.currentValue) {
+        if (dismissState.currentValue == SwipeToDismissBoxValue.EndToStart) {
             haptics.trigger(AppHaptic.GestureEnd)
+            removeOnce()
         }
     }
 
@@ -220,52 +213,38 @@ private fun SwipeToRemoveFavoriteRow(
         state = dismissState,
         enableDismissFromStartToEnd = false,
         enableDismissFromEndToStart = true,
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 3.dp)
             .clip(RoundedCornerShape(16.dp)),
         backgroundContent = {
-            val iconScale by animateFloatAsState(
-                targetValue = if (willTrigger) 1.22f else 0.92f,
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                    stiffness = Spring.StiffnessLow
-                ),
-                label = "RemoveIconScale"
-            )
-
-            val animatedBgColor by animateColorAsState(
-                targetValue = if (willTrigger) RemoveRed else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-                label = "RemoveBgColor"
-            )
-
+            // Red only while swiping. Transparent when settled, so nothing can get stuck.
+            val swiping = dismissState.dismissDirection == SwipeToDismissBoxValue.EndToStart
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(animatedBgColor)
+                    .background(if (swiping) RemoveRed else Color.Transparent)
                     .padding(horizontal = 24.dp),
                 contentAlignment = Alignment.CenterEnd
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.scale(iconScale)
-                ) {
-                    if (willTrigger) {
+                if (swiping) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         Text(
                             text = "Remove",
                             color = Color.White,
                             fontWeight = FontWeight.Bold,
                             fontSize = 12.sp
                         )
+                        Icon(
+                            imageVector = Icons.Filled.Delete,
+                            contentDescription = "Remove",
+                            tint = Color.White,
+                            modifier = Modifier.size(22.dp)
+                        )
                     }
-                    Icon(
-                        imageVector = Icons.Filled.Delete,
-                        contentDescription = "Remove",
-                        tint = if (willTrigger) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(22.dp)
-                    )
                 }
             }
         },
@@ -302,12 +281,10 @@ private fun SwipeToRemoveFavoriteRow(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-
-                // Heart Icon on right edge
                 IconButton(
                     onClick = {
                         haptics.trigger(AppHaptic.ToggleOff)
-                        currentOnRemove()
+                        removeOnce()
                     }
                 ) {
                     Icon(
@@ -321,6 +298,8 @@ private fun SwipeToRemoveFavoriteRow(
         }
     )
 }
+
+
 
 // ────────────────────────────────────────────────────────────────
 // EXTRACTION HISTORY

@@ -229,7 +229,9 @@ class ApkExtractorViewModel(app: Application) : AndroidViewModel(app) {
     // ── Actions ───────────────────────────────────────────────────
     fun shareApk(fileUri: Uri) = repo.shareApk(fileUri)
     fun shareMultiple(fileUris: List<Uri>) = repo.shareApksMultiple(fileUris)
-    fun installApk(fileUri: Uri) = repo.installApk(fileUri)
+    fun installApk(uri: Uri, fileName: String) = viewModelScope.launch {
+        repo.installApk(uri, fileName).onFailure { /* show snackbar/toast with it.message */ }
+    }
     fun openApp(packageName: String) = repo.openApp(packageName)
     fun uninstallApp(packageName: String) = repo.uninstallApp(packageName)
 

@@ -231,12 +231,22 @@ fun OnboardingScreen(onDone: () -> Unit) {
         }
     }
 }
-
 // ────────────────────────────────────────────────────────────────
-// 3. PERMISSION SCREEN
+// 3. MANDATORY FOLDER SELECTION SCREEN
 // ────────────────────────────────────────────────────────────────
 @Composable
-fun PermissionScreen(onGrant: () -> Unit, onNotNow: () -> Unit) {
+fun PermissionScreen(
+    folderUri: String?,
+    onGrant: () -> Unit,
+    onProceed: () -> Unit
+) {
+    // Automatically navigates to Home ONLY AFTER a folder is successfully selected
+    LaunchedEffect(folderUri) {
+        if (folderUri != null) {
+            onProceed()
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -250,13 +260,13 @@ fun PermissionScreen(onGrant: () -> Unit, onNotNow: () -> Unit) {
             modifier = Modifier.size(100.dp).clip(CircleShape).background(ApkColors.AccentBlue.copy(alpha = 0.12f)),
             contentAlignment = Alignment.Center
         ) {
-            Icon(Icons.Filled.VerifiedUser, contentDescription = null, tint = ApkColors.AccentBlue, modifier = Modifier.size(44.dp))
+            Icon(Icons.Filled.FolderSpecial, contentDescription = null, tint = ApkColors.AccentBlue, modifier = Modifier.size(44.dp))
         }
         Spacer(Modifier.height(24.dp))
-        Text("Allow Permissions", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+        Text("Select Save Folder", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
         Spacer(Modifier.height(10.dp))
         Text(
-            "We need storage permission to extract and save APK files to your device.",
+            "To extract and save APKs, you must select a destination folder on your device. This step is required.",
             fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(28.dp))
@@ -281,6 +291,8 @@ fun PermissionScreen(onGrant: () -> Unit, onNotNow: () -> Unit) {
         }
 
         Spacer(Modifier.weight(1f))
+
+        // This button triggers the Android Folder Picker
         Button(
             onClick = onGrant,
             modifier = Modifier.fillMaxWidth().height(52.dp),
@@ -288,9 +300,7 @@ fun PermissionScreen(onGrant: () -> Unit, onNotNow: () -> Unit) {
             colors = ButtonDefaults.buttonColors(containerColor = ApkColors.AccentBlue)
         ) { Text("Grant Permission", fontWeight = FontWeight.SemiBold) }
 
-        Spacer(Modifier.height(14.dp))
-        TextButton(onClick = onNotNow) { Text("Not Now", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(24.dp))
     }
 }
 

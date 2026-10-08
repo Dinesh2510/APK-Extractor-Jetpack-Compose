@@ -300,7 +300,7 @@ fun ExtractedFilesScreenReal(
     files: List<Pair<ExtractedFileUi, Uri>>,
     onBack: () -> Unit,
     onShare: (Uri) -> Unit,
-    onInstall: (Uri) -> Unit,
+    onInstall: (Uri, String) -> Unit,
     onDelete: (Uri) -> Unit
 ) {
     var fileToDelete by remember { mutableStateOf<Pair<ExtractedFileUi, Uri>?>(null) }
@@ -367,7 +367,7 @@ fun ExtractedFilesScreenReal(
                 file = file,
                 uri = uri,
                 onShare = { onShare(uri); selectedFileForSheet = null },
-                onInstall = { onInstall(uri); selectedFileForSheet = null },
+                onInstall = { onInstall(uri, file.fileName); selectedFileForSheet = null },
                 onDelete = { fileToDelete = file to uri; selectedFileForSheet = null },
                 onUninstall = { /* Trigger App Uninstall intent if applicable */ }
             )

@@ -116,13 +116,20 @@ fun AppNavGraph(
 
             composable(Routes.PERMISSION) {
                 PermissionScreen(
+                    folderUri = extractionFolderUri,
                     onGrant = {
-                        viewModel.setPermissionHandled()
-                        navController.navigate(Routes.HOME) { popUpTo(Routes.PERMISSION) { inclusive = true } }
+                        // This executes the folder picker intent passed from your MainActivity
+                        onPickFolder()
                     },
-                    onNotNow = { navController.navigate(Routes.PERMISSION_DENIED) }
+                    onProceed = {
+                        viewModel.setPermissionHandled()
+                        navController.navigate(Routes.HOME) {
+                            popUpTo(Routes.PERMISSION) { inclusive = true }
+                        }
+                    }
                 )
             }
+
 
             composable(Routes.PERMISSION_DENIED) {
                 PermissionDeniedScreen(
@@ -252,7 +259,7 @@ fun AppNavGraph(
                     files = extractedFiles,
                     onBack = { navController.popBackStack() },
                     onShare = { uri -> viewModel.shareApk(uri) },
-                    onInstall = { uri -> viewModel.installApk(uri) },
+                    onInstall = { uri, name -> viewModel.installApk(uri, name) },
                     onDelete = { uri -> viewModel.deleteExtractedFile(uri) }
                 )
             }

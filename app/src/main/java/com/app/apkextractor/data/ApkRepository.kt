@@ -57,7 +57,14 @@ class ApkRepository(
             .mapNotNull { appInfo -> toUiModel(pm, appInfo, favoritePackages) }
             .sortedBy { it.appName.lowercase() }
     }
+    private val apkInstaller = ApkInstaller(context)
 
+    suspend fun installApk(fileUri: Uri, fileName: String): Result<Unit> {
+        if (!apkInstaller.ensureInstallPermission()) {
+            return Result.failure(Exception("Allow \"Install unknown apps\" for this app, then try again"))
+        }
+        return apkInstaller.install(fileUri, fileName)
+    }
     private fun toUiModel(
         pm: PackageManager,
         appInfo: ApplicationInfo,
@@ -142,13 +149,21 @@ class ApkRepository(
 
             val isSplit = !splitDirs.isNullOrEmpty()
             val extension = if (isSplit) "apks" else "apk"
-            val mimeType = if (isSplit) "application/zip" else "application/vnd.android.package-archive"
+            val mimeType = if (isSplit) "application/octet-stream" else "application/vnd.android.package-archive"
             val fileName = "${safeName}_$versionStr.$extension"
 
             destTree.findFile(fileName)?.delete()
+            destTree.findFile(fileName)?.delete()
+// also clean up leftovers from the old buggy version
+            destTree.findFile("$fileName.zip")?.delete()
+
             val newFile = destTree.createFile(mimeType, fileName)
                 ?: return@withContext Result.failure(Exception("Could not create target file"))
 
+// If the provider changed the name, force it back
+            if (newFile.name != fileName) {
+                newFile.renameTo(fileName)
+            }
             var totalBytesCopied = 0L
 
             if (isSplit) {
@@ -232,11 +247,14 @@ class ApkRepository(
             tree.listFiles()
                 .filter { doc ->
                     val name = doc.name ?: ""
-                    name.endsWith(".apk", ignoreCase = true) || name.endsWith(".apks", ignoreCase = true)
+                    name.endsWith(".apk", true) ||
+                            name.endsWith(".apks", true) ||
+                            name.endsWith(".apks.zip", true)   // legacy files from the old bug
                 }
                 .mapNotNull { doc ->
                     val name = doc.name ?: return@mapNotNull null
-                    val appName = name.substringBeforeLast("_").replace("_", " ")
+                    val cleanName = name.removeSuffix(".zip")          // "X_1.0.apks.zip" -> "X_1.0.apks"
+                    val appName = cleanName.substringBeforeLast(".").substringBeforeLast("_").replace("_", " ")
                     val colors = badgeColorFor(appName)
                     ExtractedFileUi(
                         fileName = name,
@@ -284,7 +302,7 @@ class ApkRepository(
         })
     }
 
-    fun installApk(fileUri: Uri) {
+   /* fun installApk(fileUri: Uri) {
         try {
             val intent = Intent(Intent.ACTION_VIEW).apply {
                 setDataAndType(fileUri, "application/vnd.android.package-archive")
@@ -300,7 +318,7 @@ class ApkRepository(
         } catch (e: Exception) {
             e.printStackTrace()
         }
-    }
+    }*/
 
     fun openApp(packageName: String) {
         context.packageManager.getLaunchIntentForPackage(packageName)?.let {
