@@ -35,21 +35,61 @@ import com.app.apkextractor.nav.AppNavGraph
 import com.app.apkextractor.ui.screens.InstallProgressDialog
 import com.app.apkextractor.ui.theme.ApkExtractorTheme
 import com.app.apkextractor.viewmodel.ApkExtractorViewModel
-import org.koin.androidx.compose.koinViewModel
+import org.koin.androidx.viewmodel.ext.android.viewModel
 
 class MainActivity : ComponentActivity() {
+
+    // Inject viewModel at class level so lifecycle intents can access it
+    private val apkViewModel: ApkExtractorViewModel by viewModel()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+
+        // Check if app was opened via file manager ("Open with")
+        handleIncomingFileIntent(intent)
+
         setContent {
-            MainApp(activity = this)
+            MainApp(activity = this, viewModel = apkViewModel)
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIncomingFileIntent(intent)
+    }
+
+    private fun handleIncomingFileIntent(intent: Intent?) {
+        if (intent?.action == Intent.ACTION_VIEW) {
+            val fileUri: Uri? = intent.data
+            if (fileUri != null) {
+                val fileName = queryFileName(fileUri) ?: "package.apks"
+                apkViewModel.installApk(fileUri, fileName)
+            }
+        }
+    }
+
+    private fun queryFileName(uri: Uri): String? {
+        if (uri.scheme == "content") {
+            try {
+                contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                    val nameIndex = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                    if (nameIndex != -1 && cursor.moveToFirst()) {
+                        return cursor.getString(nameIndex)
+                    }
+                }
+            } catch (_: Exception) {}
+        }
+        return uri.lastPathSegment
     }
 }
 
 @Composable
-private fun MainApp(activity: ComponentActivity) {
-    val viewModel: ApkExtractorViewModel = koinViewModel()
+private fun MainApp(
+    activity: ComponentActivity,
+    viewModel: ApkExtractorViewModel
+) {
     val context = LocalContext.current
     val installState by InstallStateHolder.state.collectAsState()
 
@@ -76,7 +116,6 @@ private fun MainApp(activity: ComponentActivity) {
     ApkExtractorTheme(darkTheme = isDarkTheme) {
         val rootBgColor = MaterialTheme.colorScheme.background
 
-        // Fix 1: Ensure the native Window/DecorView uses the exact Compose background
         DisposableEffect(isDarkTheme, rootBgColor) {
             val statusBarStyle = if (isDarkTheme) {
                 SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
@@ -101,13 +140,11 @@ private fun MainApp(activity: ComponentActivity) {
                 navigationBarStyle = navigationBarStyle
             )
 
-            // Eliminates white flash during activity transitions & keyboard popups
             activity.window.decorView.setBackgroundColor(rootBgColor.toArgb())
 
             onDispose { }
         }
 
-        // Fix 2: Root Surface ensures the base behind NavHost transitions matches the theme
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.background

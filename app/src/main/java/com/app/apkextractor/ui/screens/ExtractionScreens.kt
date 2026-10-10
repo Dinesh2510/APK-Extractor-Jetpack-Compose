@@ -9,13 +9,17 @@
 
 package com.app.apkextractor.ui.screens
 
+import android.content.Context
+import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.os.StatFs
+import android.provider.DocumentsContract
 import android.text.format.Formatter
+import android.widget.Toast
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -156,15 +160,46 @@ fun ExtractionProgressScreen(
 // ────────────────────────────────────────────────────────────────
 // 8. SUCCESS SCREEN
 // ────────────────────────────────────────────────────────────────
+// In ExtractionScreens.kt
+
+/**
+ * Universal Share Helper for newly extracted files
+ */
+fun shareExtractedFile(context: Context, fileUi: ExtractedFileUi, fileUri: Uri? = null) {
+    try {
+        val uriToShare: Uri? = fileUri ?: if (fileUi.filePath.isNotEmpty()) {
+            Uri.parse(fileUi.filePath)
+        } else null
+
+        if (uriToShare == null) {
+            Toast.makeText(context, "File URI not found", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "application/vnd.android.package-archive"
+            putExtra(Intent.EXTRA_STREAM, uriToShare)
+            putExtra(Intent.EXTRA_SUBJECT, "${fileUi.appName} APK")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(Intent.createChooser(intent, "Share ${fileUi.appName} APK"))
+    } catch (e: Exception) {
+        Toast.makeText(context, "Failed to share: ${e.localizedMessage}", Toast.LENGTH_SHORT).show()
+    }
+}
+
 @Composable
 fun ExtractionSuccessScreen(
     extractedFile: ExtractedFileUi,
     savedPath: String,
+    folderUri: String? = null, // <--- Add the actual URI string here
     onOpenFolder: () -> Unit,
     onShare: () -> Unit,
     onDone: () -> Unit,
-    packageName: String? = null // Kept so AppNavGraph doesn't break, but no longer needed
+    packageName: String? = null
 ) {
+    val context = LocalContext.current
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -175,12 +210,28 @@ fun ExtractionSuccessScreen(
     ) {
         Spacer(Modifier.height(48.dp))
         Box(
-            modifier = Modifier.size(84.dp).clip(CircleShape).background(ApkColors.Success.copy(alpha = 0.15f)),
+            modifier = Modifier
+                .size(84.dp)
+                .clip(CircleShape)
+                .background(ApkColors.Success.copy(alpha = 0.15f)),
             contentAlignment = Alignment.Center
-        ) { Icon(Icons.Filled.Check, contentDescription = null, tint = ApkColors.Success, modifier = Modifier.size(40.dp)) }
+        ) {
+            Icon(
+                Icons.Filled.Check,
+                contentDescription = null,
+                tint = ApkColors.Success,
+                modifier = Modifier.size(40.dp)
+            )
+        }
 
         Spacer(Modifier.height(24.dp))
-        Text("APK Extracted\nSuccessfully!", fontWeight = FontWeight.Bold, fontSize = 20.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, color = MaterialTheme.colorScheme.onSurface)
+        Text(
+            "APK Extracted\nSuccessfully!",
+            fontWeight = FontWeight.Bold,
+            fontSize = 20.sp,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            color = MaterialTheme.colorScheme.onSurface
+        )
 
         Spacer(Modifier.height(28.dp))
 
@@ -192,7 +243,6 @@ fun ExtractionSuccessScreen(
                 .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Show the real app icon using the newly added packageName field inside ExtractedFileUi
             AppIconImage(
                 packageName = extractedFile.packageName,
                 fallbackLetter = extractedFile.iconLetter,
@@ -201,47 +251,88 @@ fun ExtractionSuccessScreen(
             )
             Spacer(Modifier.width(12.dp))
             Column {
-                Text(extractedFile.appName, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
-                Text(extractedFile.sizeLabel, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    extractedFile.appName,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 14.sp,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    extractedFile.sizeLabel,
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
 
         Spacer(Modifier.height(12.dp))
 
+        // ── Saved to Row with View Icon Button ──
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(14.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant)
-                .padding(14.dp),
+                .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(Icons.Filled.Folder, contentDescription = null, tint = ApkColors.Warning, modifier = Modifier.size(20.dp))
+            Icon(
+                Icons.Filled.Folder,
+                contentDescription = null,
+                tint = ApkColors.Warning,
+                modifier = Modifier.size(20.dp)
+            )
             Spacer(Modifier.width(10.dp))
-            Column {
-                Text("Saved to:", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(savedPath, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    "Saved to:",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    savedPath,
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            IconButton(
+                onClick = { openFolderInFileManager(context, folderUri ?: savedPath) },
+                modifier = Modifier.size(36.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Visibility,
+                    contentDescription = "View in File Manager",
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
             }
         }
 
         Spacer(Modifier.weight(1f))
 
+        // Renamed button from "Open Folder" to "Extracted Files"
         Button(
             onClick = onOpenFolder,
-            modifier = Modifier.fillMaxWidth().height(52.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp),
             shape = RoundedCornerShape(16.dp),
             colors = ButtonDefaults.buttonColors(containerColor = ApkColors.AccentBlue)
         ) {
-            Icon(Icons.Filled.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(Icons.Filled.FolderZip, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
-            Text("Open Folder", fontWeight = FontWeight.SemiBold)
+            Text("Extracted Files", fontWeight = FontWeight.SemiBold)
         }
 
         Spacer(Modifier.height(10.dp))
 
         OutlinedButton(
             onClick = onShare,
-            modifier = Modifier.fillMaxWidth().height(52.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp),
             shape = RoundedCornerShape(16.dp)
         ) {
             Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -250,8 +341,73 @@ fun ExtractionSuccessScreen(
         }
 
         Spacer(Modifier.height(14.dp))
-        TextButton(onClick = onDone) { Text("Done", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        TextButton(onClick = onDone) {
+            Text("Done", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         Spacer(Modifier.height(10.dp))
+    }
+}
+
+/**
+ * Launches the device file manager directly at the target directory.
+ */
+fun openFolderInFileManager(context: Context, folderUriString: String?) {
+    if (folderUriString.isNullOrEmpty()) {
+        Toast.makeText(context, "Folder path not available", Toast.LENGTH_SHORT).show()
+        return
+    }
+
+    try {
+        val rawUri = Uri.parse(folderUriString)
+
+        // 1. If it's a Storage Access Framework (SAF) Document Tree URI:
+        val folderIntent = if (rawUri.scheme == "content") {
+            // Build direct document URI from the tree URI so file manager opens directly inside it
+            val docUri = if (DocumentsContract.isDocumentUri(context, rawUri)) {
+                rawUri
+            } else {
+                try {
+                    val treeDocId = DocumentsContract.getTreeDocumentId(rawUri)
+                    DocumentsContract.buildDocumentUriUsingTree(rawUri, treeDocId)
+                } catch (e: Exception) {
+                    rawUri
+                }
+            }
+
+            Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(docUri, DocumentsContract.Document.MIME_TYPE_DIR)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PREFIX_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        } else {
+            // 2. If it's a standard File Path (file:// or raw absolute path):
+            val cleanPath = if (folderUriString.startsWith("file://")) folderUriString.removePrefix("file://") else folderUriString
+            val file = java.io.File(cleanPath)
+
+            val contentUri = androidx.core.content.FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                file
+            )
+
+            Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(contentUri, "resource/folder")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        }
+
+        context.startActivity(Intent.createChooser(folderIntent, "Open Extracted Folder"))
+    } catch (e: Exception) {
+        // Fallback for file managers that only accept generic document/folder intents
+        try {
+            val fallbackIntent = Intent(Intent.ACTION_VIEW).apply {
+                val uri = Uri.parse(folderUriString)
+                setDataAndType(uri, "*/*")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(Intent.createChooser(fallbackIntent, "Open Extracted Folder"))
+        } catch (_: Exception) {
+            Toast.makeText(context, "Unable to find an app to open this folder", Toast.LENGTH_SHORT).show()
+        }
     }
 }
 @Composable

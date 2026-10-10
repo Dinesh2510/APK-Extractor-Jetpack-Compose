@@ -50,7 +50,8 @@ data class ExtractedFileUi(
     val targetSdk: String = "34",
     val minSdk: String = "26",
     val isSplit: Boolean = false,
-    val isPlayStore: Boolean = false
+    val isPlayStore: Boolean = false,
+    val filePath: String = "" // <-- Added this field
 )
 
 sealed class ExtractionUiState {

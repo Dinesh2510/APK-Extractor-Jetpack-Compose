@@ -16,11 +16,18 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -31,30 +38,42 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.app.apkextractor.data.ExtractedFileUi
 import com.app.apkextractor.data.InstalledAppUi
 import com.app.apkextractor.ui.components.ApkAlertDialog
 import com.app.apkextractor.ui.components.AppIconImage
 import com.app.apkextractor.ui.theme.ApkColors
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+private val SplitBadgeColor = Color(0xFF8E24AA)
+
+data class SplitApkInfo(
+    val name: String,
+    val sizeLabel: String,
+    val fullPath: String
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppDetailsScreen(
     app: InstalledAppUi,
+    extractedFiles: List<Pair<ExtractedFileUi, Uri>> = emptyList(), // Reactive list from ViewModel
     onBack: () -> Unit,
     onExtract: () -> Unit,
-    onShare: () -> Unit,
     onOpenApp: () -> Unit,
     onToggleFavorite: () -> Unit,
     onUninstall: () -> Unit
@@ -64,13 +83,57 @@ fun AppDetailsScreen(
 
     var isFavorite by remember(app.packageName) { mutableStateOf(app.isFavorite) }
     var showUninstallDialog by remember { mutableStateOf(false) }
+    var isSplitCardExpanded by remember { mutableStateOf(false) }
 
     val packageInfo = remember(app.packageName) {
         try {
             pm.getPackageInfo(app.packageName, 0)
-        } catch (e: Exception) { null }
+        } catch (e: Exception) {
+            null
+        }
     }
     val appInfo = packageInfo?.applicationInfo
+
+    // ── 1. Parse Split APK items ──────────────────────────────────────────────
+    val splitApks = remember(appInfo) {
+        val list = mutableListOf<SplitApkInfo>()
+        appInfo?.let { info ->
+            val baseFile = File(info.sourceDir)
+            if (baseFile.exists()) {
+                list.add(
+                    SplitApkInfo(
+                        name = "base.apk",
+                        sizeLabel = formatFileSize(baseFile.length()),
+                        fullPath = info.sourceDir
+                    )
+                )
+            }
+            val splitDirs = info.splitPublicSourceDirs ?: info.splitSourceDirs
+            splitDirs?.forEach { path ->
+                val splitFile = File(path)
+                if (splitFile.exists()) {
+                    list.add(
+                        SplitApkInfo(
+                            name = splitFile.name,
+                            sizeLabel = formatFileSize(splitFile.length()),
+                            fullPath = path
+                        )
+                    )
+                }
+            }
+        }
+        list
+    }
+
+    val isSplitApp = splitApks.size > 1 || app.isSplit
+
+    // ── 2. Reactive Extracted Check (Checks ViewModel list immediately) ──────
+    val alreadyExtracted = remember(extractedFiles, app.packageName) {
+        extractedFiles.any { (file, _) ->
+            file.packageName.equals(app.packageName, ignoreCase = true) ||
+                    file.fileName.contains(app.packageName, ignoreCase = true)
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -90,11 +153,11 @@ fun AppDetailsScreen(
                     .fillMaxWidth()
                     .navigationBarsPadding()
                     .padding(16.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 BottomActionButton(
                     icon = Icons.Filled.Save,
-                    label = "Extract",
+                    label = if (alreadyExtracted) "Re-Extract" else "Extract",
                     modifier = Modifier.weight(1f),
                     onClick = onExtract
                 )
@@ -150,9 +213,55 @@ fun AppDetailsScreen(
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    Spacer(Modifier.height(6.dp))
+
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (isSplitApp) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(SplitBadgeColor.copy(alpha = 0.14f))
+                                    .padding(horizontal = 7.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    text = "SPLIT APK (${splitApks.size})",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = SplitBadgeColor
+                                )
+                            }
+                        }
+
+                        if (alreadyExtracted) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(ApkColors.Success.copy(alpha = 0.15f))
+                                    .padding(horizontal = 7.dp, vertical = 2.dp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Check,
+                                        contentDescription = null,
+                                        tint = ApkColors.Success,
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                    Spacer(Modifier.width(3.dp))
+                                    Text(
+                                        text = "EXTRACTED",
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = ApkColors.Success
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
 
-                // FIX: Heart Favorite Icon visible in both Light and Dark mode
                 IconButton(
                     onClick = {
                         isFavorite = !isFavorite
@@ -168,7 +277,81 @@ fun AppDetailsScreen(
                 }
             }
 
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(20.dp))
+
+            // ── Split APKs Expandable Accordion Card ──
+            if (isSplitApp && splitApks.isNotEmpty()) {
+                val arrowRotation by animateFloatAsState(
+                    targetValue = if (isSplitCardExpanded) 180f else 0f,
+                    label = "arrowRotation"
+                )
+
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = SplitBadgeColor.copy(alpha = 0.08f)
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable { isSplitCardExpanded = !isSplitCardExpanded }
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Layers,
+                                    contentDescription = null,
+                                    tint = SplitBadgeColor,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Text(
+                                    text = "Split APK Components (${splitApks.size})",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp,
+                                    color = SplitBadgeColor
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.Filled.KeyboardArrowDown,
+                                contentDescription = null,
+                                tint = SplitBadgeColor,
+                                modifier = Modifier.rotate(arrowRotation)
+                            )
+                        }
+
+                        AnimatedVisibility(
+                            visible = isSplitCardExpanded,
+                            enter = expandVertically() + fadeIn(),
+                            exit = shrinkVertically() + fadeOut()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(top = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = "This app consists of multiple modular split files. All are required to install together:",
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                HorizontalDivider(color = SplitBadgeColor.copy(alpha = 0.2f))
+                                splitApks.forEachIndexed { index, split ->
+                                    SplitApkItemRow(index = index + 1, split = split)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(16.dp))
+            }
 
             // ── Details Box ──
             val df = SimpleDateFormat("dd MMM yyyy HH:mm:ss", Locale.getDefault())
@@ -177,7 +360,7 @@ fun AppDetailsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -233,6 +416,7 @@ fun AppDetailsScreen(
                     else -> installer
                 }
                 DetailRow("Installation source", sourceName)
+                DetailRow("Extraction Status", if (alreadyExtracted) "Already Extracted" else "Not Extracted Yet")
             }
 
             Spacer(Modifier.height(24.dp))
@@ -276,9 +460,8 @@ fun AppDetailsScreen(
             onConfirm = {
                 showUninstallDialog = false
                 try {
-                    // FIX: Use standard intent which guarantees the system prompt appears
                     triggerSystemUninstall(context, app.packageName)
-                    onUninstall() // Trigger local callback to pop backstack
+                    onUninstall()
                 } catch (e: Exception) {
                     Toast.makeText(context, "Failed to uninstall: ${e.localizedMessage}", Toast.LENGTH_SHORT).show()
                 }
@@ -288,7 +471,56 @@ fun AppDetailsScreen(
     }
 }
 
-// FIX: Universal system uninstall intent
+@Composable
+private fun SplitApkItemRow(index: Int, split: SplitApkInfo) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .background(MaterialTheme.colorScheme.surface)
+            .padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(24.dp)
+                .clip(CircleShape)
+                .background(SplitBadgeColor.copy(alpha = 0.12f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = index.toString(),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                color = SplitBadgeColor
+            )
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = split.name,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = split.sizeLabel,
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+private fun formatFileSize(sizeBytes: Long): String {
+    if (sizeBytes <= 0) return "0 B"
+    val units = arrayOf("B", "KB", "MB", "GB")
+    val digitGroups = (Math.log10(sizeBytes.toDouble()) / Math.log10(1024.0)).toInt()
+    return String.format(Locale.US, "%.1f %s", sizeBytes / Math.pow(1024.0, digitGroups.toDouble()), units[digitGroups])
+}
+
 private fun triggerSystemUninstall(context: Context, packageName: String) {
     val intent = Intent(Intent.ACTION_DELETE).apply {
         data = Uri.parse("package:$packageName")
@@ -322,7 +554,6 @@ private fun BottomActionButton(
     Row(
         modifier = modifier
             .clip(RoundedCornerShape(12.dp))
-            // FIX: Increased border opacity to ensure visibility in Light Mode
             .border(
                 width = 1.dp,
                 color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f),
@@ -342,7 +573,7 @@ private fun BottomActionButton(
         Spacer(Modifier.width(8.dp))
         Text(
             text = label,
-            fontSize = 13.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onBackground
         )

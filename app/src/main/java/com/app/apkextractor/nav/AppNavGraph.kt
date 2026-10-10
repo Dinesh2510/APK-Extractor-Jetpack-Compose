@@ -14,12 +14,15 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -58,6 +61,7 @@ fun AppNavGraph(
     viewModel: ApkExtractorViewModel,
     onPickFolder: () -> Unit
 ) {
+    val context = LocalContext.current
     val navController = rememberNavController()
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -104,7 +108,9 @@ fun AppNavGraph(
         NavHost(
             navController = navController,
             startDestination = Routes.SPLASH,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background),
 
             // Forward: New screen slides in from Right -> Left, old screen slides Left -> offscreen
             enterTransition = {
@@ -120,7 +126,7 @@ fun AppNavGraph(
                 ) + fadeOut(animationSpec = tween(TRANSITION_DURATION))
             },
 
-            // Backward (Exact Reverse): Previous screen slides back in from Left -> Right, current screen slides offscreen Right
+            // Backward: Previous screen slides back in from Left -> Right, current screen slides offscreen Right
             popEnterTransition = {
                 slideIntoContainer(
                     towards = AnimatedContentTransitionScope.SlideDirection.End,
@@ -133,11 +139,11 @@ fun AppNavGraph(
                     animationSpec = tween(TRANSITION_DURATION, easing = FastOutSlowInEasing)
                 ) + fadeOut(animationSpec = tween(TRANSITION_DURATION))
             }
-        ){
+        ) {
 
             composable(
                 route = Routes.SPLASH,
-                exitTransition = { fadeOut(animationSpec = tween(400)) } // Pure fade out from splash
+                exitTransition = { fadeOut(animationSpec = tween(400)) }
             ) {
                 SplashScreen(onFinished = {
                     val next = when {
@@ -159,9 +165,7 @@ fun AppNavGraph(
             composable(Routes.PERMISSION) {
                 PermissionScreen(
                     folderUri = extractionFolderUri,
-                    onGrant = {
-                        onPickFolder()
-                    },
+                    onGrant = { onPickFolder() },
                     onProceed = {
                         viewModel.setPermissionHandled()
                         navController.navigate(Routes.HOME) {
@@ -241,6 +245,7 @@ fun AppNavGraph(
                 selectedApp?.let { app ->
                     AppDetailsScreen(
                         app = app,
+                        extractedFiles = extractedFiles, // Live list to check extraction status
                         onBack = { navController.popBackStack() },
                         onExtract = {
                             if (extractionFolderUri == null) {
@@ -250,7 +255,6 @@ fun AppNavGraph(
                                 navController.navigate(Routes.EXTRACTION_PROGRESS)
                             }
                         },
-                        onShare = { /* Handled inside AppDetailsScreen via intent chooser */ },
                         onOpenApp = { viewModel.openApp(app.packageName) },
                         onToggleFavorite = { viewModel.toggleFavorite(app.packageName) },
                         onUninstall = { viewModel.uninstallApp(app.packageName); navController.popBackStack() }
@@ -270,12 +274,21 @@ fun AppNavGraph(
                     )
                     is ExtractionUiState.Success -> ExtractionSuccessScreen(
                         extractedFile = state.extractedApp,
+                        folderUri = extractionFolderUri,
                         savedPath = state.savedPath,
                         onOpenFolder = {
                             viewModel.resetExtractionState()
                             navController.navigate(Routes.EXTRACTED_FILES) { popUpTo(Routes.HOME) }
                         },
-                        onShare = { },
+                        onShare = {
+                            // Find the file URI and share it
+                            val match = extractedFiles.find { it.first.packageName == state.extractedApp.packageName }
+                            if (match != null) {
+                                viewModel.shareApk(match.second)
+                            } else {
+                                shareExtractedFile(context, state.extractedApp)
+                            }
+                        },
                         onDone = {
                             viewModel.resetExtractionState()
                             navController.navigate(Routes.HOME) { popUpTo(Routes.HOME) { inclusive = true } }
