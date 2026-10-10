@@ -9,6 +9,11 @@
 
 package com.app.apkextractor.nav
 
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ModalNavigationDrawer
@@ -45,6 +50,8 @@ object Routes {
     const val CHOOSE_FOLDER = "choose_folder"
     const val SETTINGS = "settings"
 }
+
+private const val TRANSITION_DURATION = 320
 
 @Composable
 fun AppNavGraph(
@@ -94,9 +101,44 @@ fun AppNavGraph(
             }
         }
     ) {
-        NavHost(navController = navController, startDestination = Routes.SPLASH, modifier = Modifier.fillMaxSize()) {
+        NavHost(
+            navController = navController,
+            startDestination = Routes.SPLASH,
+            modifier = Modifier.fillMaxSize(),
 
-            composable(Routes.SPLASH) {
+            // Forward: New screen slides in from Right -> Left, old screen slides Left -> offscreen
+            enterTransition = {
+                slideIntoContainer(
+                    towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                    animationSpec = tween(TRANSITION_DURATION, easing = FastOutSlowInEasing)
+                ) + fadeIn(animationSpec = tween(TRANSITION_DURATION))
+            },
+            exitTransition = {
+                slideOutOfContainer(
+                    towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                    animationSpec = tween(TRANSITION_DURATION, easing = FastOutSlowInEasing)
+                ) + fadeOut(animationSpec = tween(TRANSITION_DURATION))
+            },
+
+            // Backward (Exact Reverse): Previous screen slides back in from Left -> Right, current screen slides offscreen Right
+            popEnterTransition = {
+                slideIntoContainer(
+                    towards = AnimatedContentTransitionScope.SlideDirection.End,
+                    animationSpec = tween(TRANSITION_DURATION, easing = FastOutSlowInEasing)
+                ) + fadeIn(animationSpec = tween(TRANSITION_DURATION))
+            },
+            popExitTransition = {
+                slideOutOfContainer(
+                    towards = AnimatedContentTransitionScope.SlideDirection.End,
+                    animationSpec = tween(TRANSITION_DURATION, easing = FastOutSlowInEasing)
+                ) + fadeOut(animationSpec = tween(TRANSITION_DURATION))
+            }
+        ){
+
+            composable(
+                route = Routes.SPLASH,
+                exitTransition = { fadeOut(animationSpec = tween(400)) } // Pure fade out from splash
+            ) {
                 SplashScreen(onFinished = {
                     val next = when {
                         !onboardingSeen -> Routes.ONBOARDING
@@ -118,7 +160,6 @@ fun AppNavGraph(
                 PermissionScreen(
                     folderUri = extractionFolderUri,
                     onGrant = {
-                        // This executes the folder picker intent passed from your MainActivity
                         onPickFolder()
                     },
                     onProceed = {
@@ -129,7 +170,6 @@ fun AppNavGraph(
                     }
                 )
             }
-
 
             composable(Routes.PERMISSION_DENIED) {
                 PermissionDeniedScreen(

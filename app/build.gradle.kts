@@ -1,4 +1,7 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 plugins {
     alias(libs.plugins.android.application)
@@ -7,6 +10,10 @@ plugins {
     alias(libs.plugins.devtools.ksp)
 }
 
+
+object VersionUtils {
+    fun buildDate(): String = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
+}
 android {
     namespace = "com.app.apkextractor"
     compileSdk = 36
@@ -16,7 +23,8 @@ android {
         minSdk = 24
         targetSdk = 36
         versionCode = 1
-        versionName = "1.0.0"
+        versionName = "1.0.0-${VersionUtils.buildDate()}"
+
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

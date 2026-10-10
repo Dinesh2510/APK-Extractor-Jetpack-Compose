@@ -680,7 +680,7 @@ private fun ExtractedFileDetailsSheet(
             }
 
             SheetActionButton(Icons.Filled.Delete, "Delete", onDelete)
-            SheetActionButton(Icons.Filled.Close, "Uninstall", onUninstall)
+           // SheetActionButton(Icons.Filled.Close, "Uninstall", onUninstall)
         }
     }
 }
