@@ -9,6 +9,7 @@
 
 package com.app.apkextractor.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
@@ -45,11 +46,13 @@ import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Deselect
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SearchOff
+import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -105,11 +108,12 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.PersistentSet
 import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toPersistentList
+import kotlinx.collections.immutable.toPersistentSet
 import kotlinx.coroutines.launch
 
 private val SwipeGreen = Color(0xFF2E7D32)
 private val SwipeRed = Color(0xFFE53935)
-private val SplitBadgeColor = Color(0xFF8E24AA) // Purple accent for Split indicator
+private val SplitBadgeColor = Color(0xFF8E24AA)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -135,6 +139,12 @@ fun InstalledAppsScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
+    // Intercept back button when multi-select mode is active
+    BackHandler(enabled = multiSelectMode) {
+        multiSelectMode = false
+        selectedPackages = persistentSetOf()
+    }
+
     val filteredApps by remember(apps, searchQuery, filterTab, sortOption) {
         derivedStateOf {
             val queryTrimmed = searchQuery.trim()
@@ -142,7 +152,8 @@ fun InstalledAppsScreen(
                 .asSequence()
                 .filter { app ->
                     if (queryTrimmed.isEmpty()) true
-                    else app.appName.contains(queryTrimmed, ignoreCase = true)
+                    else app.appName.contains(queryTrimmed, ignoreCase = true) ||
+                            app.packageName.contains(queryTrimmed, ignoreCase = true)
                 }
                 .filter { app ->
                     when (filterTab) {
@@ -165,14 +176,31 @@ fun InstalledAppsScreen(
         }
     }
 
+    // Determine if all filtered apps are currently selected
+    val areAllSelected by remember(filteredApps, selectedPackages) {
+        derivedStateOf {
+            filteredApps.isNotEmpty() && filteredApps.all { it.packageName in selectedPackages }
+        }
+    }
+
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             Column {
                 TopAppBar(
                     navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        IconButton(onClick = {
+                            if (multiSelectMode) {
+                                multiSelectMode = false
+                                selectedPackages = persistentSetOf()
+                            } else {
+                                onBack()
+                            }
+                        }) {
+                            Icon(
+                                imageVector = if (multiSelectMode) Icons.Filled.Close else Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = if (multiSelectMode) "Cancel Selection" else "Back"
+                            )
                         }
                     },
                     title = {
@@ -189,6 +217,12 @@ fun InstalledAppsScreen(
                                     unfocusedContainerColor = MaterialTheme.colorScheme.surface
                                 )
                             )
+                        } else if (multiSelectMode) {
+                            Text(
+                                text = "${selectedPackages.size} of ${filteredApps.size} selected",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 17.sp
+                            )
                         } else {
                             val titleText = when (filterTab) {
                                 AppFilterTab.USER -> "User Apps (${filteredApps.size})"
@@ -200,18 +234,50 @@ fun InstalledAppsScreen(
                         }
                     },
                     actions = {
+                        // 1. Filter / Sort Icon right at the top bar
+                        IconButton(onClick = { showSortSheet = true }) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.Sort,
+                                contentDescription = "Sort and Filter",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+
+                        // Search Toggle Icon
                         IconButton(onClick = {
                             showSearch = !showSearch
                             if (!showSearch) searchQuery = ""
                         }) {
-                            Icon(if (showSearch) Icons.Filled.Close else Icons.Filled.Search, contentDescription = "Search")
+                            Icon(
+                                imageVector = if (showSearch) Icons.Filled.Close else Icons.Filled.Search,
+                                contentDescription = "Search"
+                            )
                         }
+
+                        // 2. Select All / Deselect All Action (When multiSelectMode is active)
+                        if (multiSelectMode) {
+                            IconButton(onClick = {
+                                selectedPackages = if (areAllSelected) {
+                                    persistentSetOf()
+                                } else {
+                                    filteredApps.map { it.packageName }.toPersistentSet()
+                                }
+                            }) {
+                                Icon(
+                                    imageVector = if (areAllSelected) Icons.Filled.Deselect else Icons.Filled.SelectAll,
+                                    contentDescription = if (areAllSelected) "Deselect All" else "Select All",
+                                    tint = ApkColors.AccentBlue
+                                )
+                            }
+                        }
+
+                        // Multi-select Mode toggle
                         IconButton(onClick = {
                             multiSelectMode = !multiSelectMode
                             selectedPackages = persistentSetOf()
                         }) {
                             Icon(
-                                Icons.Filled.CheckBox,
+                                imageVector = Icons.Filled.CheckBox,
                                 contentDescription = "Multi Select",
                                 tint = if (multiSelectMode) ApkColors.AccentBlue else LocalContentColor.current
                             )
@@ -220,7 +286,7 @@ fun InstalledAppsScreen(
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
                 )
 
-                // Horizontally scrollable chip row to accommodate extra tabs smoothly
+                // Horizontally scrollable chip row
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -233,9 +299,6 @@ fun InstalledAppsScreen(
                     FilterChipItem("User Apps", filterTab == AppFilterTab.USER) { filterTab = AppFilterTab.USER }
                     FilterChipItem("System Apps", filterTab == AppFilterTab.SYSTEM) { filterTab = AppFilterTab.SYSTEM }
                     FilterChipItem("Split APKs", filterTab == AppFilterTab.SPLIT) { filterTab = AppFilterTab.SPLIT }
-                    IconButton(onClick = { showSortSheet = true }, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = "Sort", modifier = Modifier.size(18.dp))
-                    }
                 }
 
                 // Split APKs Explanation Banner
@@ -245,7 +308,7 @@ fun InstalledAppsScreen(
 
                 if (!multiSelectMode) {
                     Text(
-                        "Swipe right to add  • Swipe left to remove",
+                        text = "Swipe right to add  • Swipe left to remove",
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
@@ -343,7 +406,7 @@ fun InstalledAppsScreen(
         ModalBottomSheet(onDismissRequest = { showSortSheet = false }) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(
-                    "Sort Apps By",
+                    text = "Sort Apps By",
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp,
                     modifier = Modifier.padding(bottom = 12.dp)
@@ -376,9 +439,6 @@ fun InstalledAppsScreen(
     }
 }
 
-/**
- * Explanatory Note describing what Split APKs (Android App Bundles) are.
- */
 @Composable
 private fun SplitInfoNote(onDismiss: () -> Unit) {
     Box(
@@ -627,7 +687,7 @@ private fun AppRow(
             )
         }
 
-        // Show SPLIT indicator at the end of the item across ALL tabs
+        // Split indicator at the end of the item across all tabs
         if (app.isSplit) {
             SplitBadgeIndicator(modifier = Modifier.padding(horizontal = 6.dp))
         }
@@ -664,9 +724,6 @@ private fun AppRow(
     }
 }
 
-/**
- * Compact Pill/Tag indicator shown on the app row.
- */
 @Composable
 private fun SplitBadgeIndicator(modifier: Modifier = Modifier) {
     Box(
