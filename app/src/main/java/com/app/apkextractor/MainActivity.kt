@@ -9,14 +9,18 @@
 
 package com.app.apkextractor
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,9 +33,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import com.app.apkextractor.data.InstallStateHolder
 import com.app.apkextractor.data.local.ThemeMode
 import com.app.apkextractor.nav.AppNavGraph
+import com.app.apkextractor.service.NotificationHelper
 import com.app.apkextractor.ui.screens.InstallProgressDialog
 import com.app.apkextractor.ui.theme.ApkExtractorTheme
 import com.app.apkextractor.viewmodel.ApkExtractorViewModel
@@ -42,15 +48,34 @@ class MainActivity : ComponentActivity() {
     // Inject viewModel at class level so lifecycle intents can access it
     private val apkViewModel: ApkExtractorViewModel by viewModel()
 
+    // FIX: Registered as class-level property before onCreate executes
+    private val notificationPermissionLauncher: ActivityResultLauncher<String> =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { /* isGranted callback */ }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        // Check if app was opened via file manager ("Open with")
+        // 1. Initialize notification channels on app startup
+        NotificationHelper.createNotificationChannels(this)
+
+        // 2. Request Android 13+ Notification Permission if not yet granted
+        checkAndRequestNotificationPermission()
+
+        // 3. Check if app was opened via file manager ("Open with")
         handleIncomingFileIntent(intent)
 
         setContent {
             MainApp(activity = this, viewModel = apkViewModel)
+        }
+    }
+
+    private fun checkAndRequestNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val permission = Manifest.permission.POST_NOTIFICATIONS
+            if (ContextCompat.checkSelfPermission(this, permission) != PackageManager.PERMISSION_GRANTED) {
+                notificationPermissionLauncher.launch(permission)
+            }
         }
     }
 

@@ -252,4 +252,18 @@ class ApkExtractorViewModel(app: Application) : AndroidViewModel(app) {
     fun clearHistory() {
         viewModelScope.launch { repo.clearHistory() }
     }
+
+    val notificationsEnabled: StateFlow<Boolean> = preferences.notificationsEnabled
+        .stateIn(viewModelScope, SharingStarted.Eagerly, true)
+
+    val notifyVibration: StateFlow<Boolean> = preferences.notifyVibration
+        .stateIn(viewModelScope, SharingStarted.Eagerly, true)
+
+    fun setNotificationsEnabled(enabled: Boolean) {
+        viewModelScope.launch { preferences.setNotificationsEnabled(enabled) }
+    }
+
+    fun setNotifyVibration(enabled: Boolean) {
+        viewModelScope.launch { preferences.setNotifyVibration(enabled) }
+    }
 }

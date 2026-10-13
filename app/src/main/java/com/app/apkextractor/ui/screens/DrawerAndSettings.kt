@@ -48,6 +48,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.filled.AppRegistration
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Favorite
@@ -188,6 +190,11 @@ fun SettingsScreen(
     onToggleSystemApps: (Boolean) -> Unit,
     themeMode: ThemeMode,
     onThemeModeChange: (ThemeMode) -> Unit,
+    // Notification parameters
+    notificationsEnabled: Boolean,
+    onToggleNotifications: (Boolean) -> Unit,
+    notificationVibration: Boolean,
+    onToggleNotificationVibration: (Boolean) -> Unit,
     onBack: () -> Unit,
     onChooseFolder: () -> Unit,
     onCheckUpdates: () -> Unit,
@@ -207,7 +214,13 @@ fun SettingsScreen(
         },
         containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
-        Column(modifier = Modifier.padding(padding).fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .padding(padding)
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+        ) {
+            SettingsSectionHeader("General")
             SettingsRow(Icons.Filled.Folder, "Extraction Folder", extractionFolder, onClick = onChooseFolder)
             SettingsRow(Icons.Filled.Tune, "Sort Apps By", sortOption.label, onClick = { showSortSheet = true })
             SettingsToggleRow(Icons.Filled.Apps, "Show System Apps", null, showSystemApps, onToggleSystemApps)
@@ -220,9 +233,32 @@ fun SettingsScreen(
                 },
                 onClick = { showThemeSheet = true }
             )
+
+            SettingsSectionHeader("Notifications")
+            SettingsToggleRow(
+                icon = Icons.Filled.Notifications,
+                title = "App Update Alerts",
+                subtitle = "Notify when installed apps are updated or added",
+                checked = notificationsEnabled,
+                onToggle = onToggleNotifications
+            )
+
+            if (notificationsEnabled) {
+                SettingsToggleRow(
+                    icon = Icons.Filled.Vibration,
+                    title = "Vibrate on Notification",
+                    subtitle = "Provide tactile feedback with alerts",
+                    checked = notificationVibration,
+                    onToggle = onToggleNotificationVibration
+                )
+            }
+
+            SettingsSectionHeader("About & Support")
             SettingsRow(Icons.Filled.SystemUpdate, "Check for Updates", null, onClick = onCheckUpdates)
             SettingsRow(Icons.Filled.PrivacyTip, "Privacy Policy", null, onClick = onPrivacyPolicy)
             SettingsRow(Icons.Filled.Info, "About App", "v1.0.0", onClick = onAboutApp)
+
+            Spacer(Modifier.height(32.dp))
         }
     }
 
@@ -273,6 +309,17 @@ fun SettingsScreen(
             }
         }
     }
+}
+
+@Composable
+private fun SettingsSectionHeader(title: String) {
+    Text(
+        text = title,
+        fontSize = 12.sp,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 20.dp, top = 16.dp, bottom = 6.dp)
+    )
 }
 
 @Composable

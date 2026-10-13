@@ -9,6 +9,10 @@
 
 package com.app.apkextractor.ui.screens
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -27,7 +31,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -35,13 +38,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.app.apkextractor.R
 import com.app.apkextractor.ui.theme.ApkColors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import com.app.apkextractor.R
 
 // ────────────────────────────────────────────────────────────────
-// 1. SPLASH SCREEN (Adaptive Light/Dark Mode + Smooth Entrance)
+// 1. SPLASH SCREEN
 // ────────────────────────────────────────────────────────────────
 @Composable
 fun SplashScreen(onFinished: () -> Unit) {
@@ -83,7 +86,6 @@ fun SplashScreen(onFinished: () -> Unit) {
         ) {
             val logoShape = RoundedCornerShape(28.dp)
 
-            // App Logo Icon
             Box(
                 modifier = Modifier
                     .size(96.dp)
@@ -101,7 +103,6 @@ fun SplashScreen(onFinished: () -> Unit) {
 
             Spacer(Modifier.height(24.dp))
 
-            // Adaptive App Title
             Text(
                 text = stringResource(R.string.app_name),
                 color = MaterialTheme.colorScheme.onBackground,
@@ -112,7 +113,6 @@ fun SplashScreen(onFinished: () -> Unit) {
 
             Spacer(Modifier.height(6.dp))
 
-            // Adaptive Subtitle
             Text(
                 text = "Extract • Backup • Share",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -122,7 +122,6 @@ fun SplashScreen(onFinished: () -> Unit) {
 
             Spacer(Modifier.height(40.dp))
 
-            // Infinite Progress Bar
             val infinite = rememberInfiniteTransition(label = "loading")
             val progress by infinite.animateFloat(
                 initialValue = 0.15f,
@@ -237,8 +236,9 @@ fun OnboardingScreen(onDone: () -> Unit) {
         }
     }
 }
+
 // ────────────────────────────────────────────────────────────────
-// 3. MANDATORY FOLDER SELECTION SCREEN
+// 3. MANDATORY FOLDER & PERMISSION SETUP SCREEN
 // ────────────────────────────────────────────────────────────────
 @Composable
 fun PermissionScreen(
@@ -246,7 +246,15 @@ fun PermissionScreen(
     onGrant: () -> Unit,
     onProceed: () -> Unit
 ) {
-    // Automatically navigates to Home ONLY AFTER a folder is successfully selected
+    var notificationPermissionAsked by remember { mutableStateOf(false) }
+
+    val notificationLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) {
+        notificationPermissionAsked = true
+    }
+
+    // Automatically navigate once the folder has been selected
     LaunchedEffect(folderUri) {
         if (folderUri != null) {
             onProceed()
@@ -261,22 +269,23 @@ fun PermissionScreen(
             .padding(28.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Spacer(Modifier.height(48.dp))
+        Spacer(Modifier.height(32.dp))
         Box(
-            modifier = Modifier.size(100.dp).clip(CircleShape).background(ApkColors.AccentBlue.copy(alpha = 0.12f)),
+            modifier = Modifier.size(92.dp).clip(CircleShape).background(ApkColors.AccentBlue.copy(alpha = 0.12f)),
             contentAlignment = Alignment.Center
         ) {
-            Icon(Icons.Filled.FolderSpecial, contentDescription = null, tint = ApkColors.AccentBlue, modifier = Modifier.size(44.dp))
+            Icon(Icons.Filled.FolderSpecial, contentDescription = null, tint = ApkColors.AccentBlue, modifier = Modifier.size(42.dp))
         }
-        Spacer(Modifier.height(24.dp))
-        Text("Select Save Folder", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(20.dp))
+        Text("Setup Permissions", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+        Spacer(Modifier.height(8.dp))
         Text(
-            "To extract and save APKs, you must select a destination folder on your device. This step is required.",
+            "Configure storage to save APK backups and enable notifications to get update alerts.",
             fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center
         )
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(24.dp))
 
+        // Storage Access Card
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -290,28 +299,63 @@ fun PermissionScreen(
                 contentAlignment = Alignment.Center
             ) { Icon(Icons.Filled.Folder, contentDescription = null, tint = ApkColors.AccentBlue, modifier = Modifier.size(18.dp)) }
             Spacer(Modifier.width(12.dp))
-            Column {
-                Text("Storage Access", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
-                Text("Used to save extracted APK files.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Storage Folder (Required)", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
+                Text(
+                    text = if (folderUri != null) "Folder Selected ✓" else "Choose where to save extracted APKs.",
+                    fontSize = 12.sp,
+                    color = if (folderUri != null) ApkColors.Success else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        // Notifications Card (Android 13+)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(ApkColors.AccentBlue.copy(alpha = 0.15f)),
+                    contentAlignment = Alignment.Center
+                ) { Icon(Icons.Filled.Notifications, contentDescription = null, tint = ApkColors.AccentBlue, modifier = Modifier.size(18.dp)) }
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("App Update Alerts", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
+                    Text("Get notified when installed apps get an update.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
 
         Spacer(Modifier.weight(1f))
 
-        // This button triggers the Android Folder Picker
         Button(
-            onClick = onGrant,
+            onClick = {
+                // If notification not yet asked on Android 13+, ask it alongside folder selection
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !notificationPermissionAsked) {
+                    notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+                onGrant()
+            },
             modifier = Modifier.fillMaxWidth().height(52.dp),
             shape = RoundedCornerShape(16.dp),
             colors = ButtonDefaults.buttonColors(containerColor = ApkColors.AccentBlue)
-        ) { Text("Grant Permission", fontWeight = FontWeight.SemiBold) }
+        ) {
+            Text("Select Folder & Continue", fontWeight = FontWeight.SemiBold)
+        }
 
         Spacer(Modifier.height(24.dp))
     }
 }
 
 // ────────────────────────────────────────────────────────────────
-// Bonus state: PERMISSION DENIED
+// 4. PERMISSION DENIED SCREEN
 // ────────────────────────────────────────────────────────────────
 @Composable
 fun PermissionDeniedScreen(onOpenSettings: () -> Unit, onRetry: () -> Unit) {

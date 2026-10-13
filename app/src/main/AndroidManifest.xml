@@ -88,6 +88,17 @@
         <receiver
             android:name=".data.InstallResultReceiver"
             android:exported="false" />
+
+        <!-- Register the BroadcastReceiver for App Installs & Updates -->
+        <receiver
+            android:name=".data.receiver.AppInstallReceiver"
+            android:exported="true" android:priority="999">
+            <intent-filter>
+                <action android:name="android.intent.action.PACKAGE_ADDED" />
+                <action android:name="android.intent.action.PACKAGE_REPLACED" />
+                <data android:scheme="package" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>

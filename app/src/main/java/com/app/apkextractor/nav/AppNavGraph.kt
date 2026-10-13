@@ -355,6 +355,9 @@ fun AppNavGraph(
             }
 
             composable(Routes.SETTINGS) {
+                val notificationsEnabled by viewModel.notificationsEnabled.collectAsState()
+                val notifyVibration by viewModel.notifyVibration.collectAsState()
+
                 SettingsScreen(
                     extractionFolder = extractionFolderLabel,
                     sortOption = sortOption,
@@ -363,6 +366,10 @@ fun AppNavGraph(
                     onToggleSystemApps = { viewModel.setShowSystemApps(it) },
                     themeMode = themeMode,
                     onThemeModeChange = { viewModel.setThemeMode(it) },
+                    notificationsEnabled = notificationsEnabled,
+                    onToggleNotifications = { viewModel.setNotificationsEnabled(it) },
+                    notificationVibration = notifyVibration,
+                    onToggleNotificationVibration = { viewModel.setNotifyVibration(it) },
                     onBack = { navController.popBackStack() },
                     onChooseFolder = { navController.navigate(Routes.CHOOSE_FOLDER) },
                     onCheckUpdates = { },

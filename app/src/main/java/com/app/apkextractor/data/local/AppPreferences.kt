@@ -35,6 +35,11 @@ class AppPreferences(private val context: Context) {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val SORT_OPTION = stringPreferencesKey("sort_option")
         val SHOW_SYSTEM_APPS = booleanPreferencesKey("show_system_apps")
+
+        // ── Notification Keys ─────────────────────────────────────────
+        val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
+        val NOTIFY_APP_UPDATES = booleanPreferencesKey("notify_app_updates")
+        val NOTIFY_VIBRATION = booleanPreferencesKey("notify_vibration")
     }
 
     // ── Onboarding / permission (read once at startup via Splash) ──────
@@ -88,5 +93,27 @@ class AppPreferences(private val context: Context) {
 
     suspend fun setShowSystemApps(show: Boolean) {
         context.dataStore.edit { it[Keys.SHOW_SYSTEM_APPS] = show }
+    }
+
+    // ── Notification preferences ─────────────────────────────────
+    val notificationsEnabled: Flow<Boolean> =
+        context.dataStore.data.map { it[Keys.NOTIFICATIONS_ENABLED] ?: true }
+
+    suspend fun setNotificationsEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.NOTIFICATIONS_ENABLED] = enabled }
+    }
+
+    val notifyAppUpdates: Flow<Boolean> =
+        context.dataStore.data.map { it[Keys.NOTIFY_APP_UPDATES] ?: true }
+
+    suspend fun setNotifyAppUpdates(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.NOTIFY_APP_UPDATES] = enabled }
+    }
+
+    val notifyVibration: Flow<Boolean> =
+        context.dataStore.data.map { it[Keys.NOTIFY_VIBRATION] ?: true }
+
+    suspend fun setNotifyVibration(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.NOTIFY_VIBRATION] = enabled }
     }
 }
