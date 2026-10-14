@@ -308,12 +308,17 @@ fun AppNavGraph(
             }
 
             composable(Routes.EXTRACTED_FILES) {
+                val extractedFiles by viewModel.extractedFiles.collectAsState()
+                val isLoadingExtracted by viewModel.isLoadingExtracted.collectAsState()
+
                 ExtractedFilesScreenReal(
                     files = extractedFiles,
+                    isLoading = isLoadingExtracted,
                     onBack = { navController.popBackStack() },
                     onShare = { uri -> viewModel.shareApk(uri) },
                     onInstall = { uri, name -> viewModel.installApk(uri, name) },
-                    onDelete = { uri -> viewModel.deleteExtractedFile(uri) }
+                    onDelete = { uri -> viewModel.deleteExtractedFile(uri) },
+                    onDeleteMultiple = { uris -> viewModel.deleteMultipleExtractedFiles(uris) }
                 )
             }
 

@@ -9,96 +9,167 @@
 
 package com.app.apkextractor.ui.components
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.Drawable
+import android.net.Uri
 import android.util.LruCache
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.File
+import java.util.zip.ZipInputStream
 
-/** Process-wide in-memory cache so scrolling a long app list doesn't re-decode icons every frame. */
-private object IconCache {
-    val cache = LruCache<String, Bitmap>(120) // ~120 icons kept in memory, tune as needed
+private object IconMemoryCache {
+    val cache = LruCache<String, Bitmap>(150)
 }
 
-private fun Drawable.toBitmap(size: Int): Bitmap {
-    val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-    val canvas = Canvas(bitmap)
-    setBounds(0, 0, canvas.width, canvas.height)
-    draw(canvas)
-    return bitmap
-}
-
-/**
- * Shows the real installed-app icon for [packageName]. Falls back to the
- * colored letter badge ([fallbackLetter]/[fallbackColor]) while loading or
- * if the icon can't be resolved (e.g. app was uninstalled mid-session).
- */
 @Composable
 fun AppIconImage(
     packageName: String,
     fallbackLetter: String,
     fallbackColor: Color,
-    size: Dp = 44.dp,
+    size: Dp = 48.dp,
+    fileUri: Uri? = null,
+    isSplit: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val sizePx = with(androidx.compose.ui.platform.LocalDensity.current) { size.roundToPx() }
+    val density = LocalDensity.current
+    val sizePx = remember(size, density) {
+        with(density) { size.roundToPx() }.coerceAtLeast(48)
+    }
 
-    val bitmap by produceState<Bitmap?>(initialValue = IconCache.cache.get(packageName), packageName) {
-        if (value != null) return@produceState // already cached
-        value = withContext(Dispatchers.IO) {
-            try {
-                val drawable = context.packageManager.getApplicationIcon(packageName)
-                val bmp = drawable.toBitmap(sizePx)
-                IconCache.cache.put(packageName, bmp)
-                bmp
-            } catch (e: Exception) {
+    val cacheKey = remember(packageName, fileUri) {
+        fileUri?.toString() ?: packageName
+    }
+
+    var iconBitmap by remember(cacheKey) {
+        mutableStateOf<Bitmap?>(if (cacheKey.isNotBlank()) IconMemoryCache.cache.get(cacheKey) else null)
+    }
+
+    LaunchedEffect(cacheKey) {
+        if (iconBitmap != null || cacheKey.isBlank()) return@LaunchedEffect
+
+        withContext(Dispatchers.IO) {
+            val pm = context.packageManager
+
+            // 1. Try reading installed app icon
+            var drawable: Drawable? = try {
+                if (packageName.isNotBlank()) pm.getApplicationIcon(packageName) else null
+            } catch (_: Exception) {
                 null
+            }
+
+            // 2. If app is not installed, inspect physical APK Uri directly
+            if (drawable == null && fileUri != null) {
+                drawable = loadIconFromApkUri(context, fileUri, isSplit)
+            }
+
+            // 3. Safe bitmap rasterization
+            drawable?.let { d ->
+                val bmp = drawableToBitmapSafe(d, sizePx)
+                if (bmp != null) {
+                    IconMemoryCache.cache.put(cacheKey, bmp)
+                    iconBitmap = bmp
+                }
             }
         }
     }
 
-    if (bitmap != null) {
+    val shape = RoundedCornerShape(12.dp)
+
+    if (iconBitmap != null) {
         Image(
-            bitmap = bitmap!!.asImageBitmap(),
+            bitmap = iconBitmap!!.asImageBitmap(),
             contentDescription = null,
             modifier = modifier
                 .size(size)
-                .clip(CircleShape)
+                .clip(shape)
         )
     } else {
-        // fallback letter badge while loading / on failure
+        // Fallback letter box (paints instantly while icon is loading)
         Box(
             modifier = modifier
                 .size(size)
-                .clip(CircleShape)
+                .clip(shape)
                 .background(fallbackColor),
             contentAlignment = Alignment.Center
         ) {
-            androidx.compose.material3.Text(
-                fallbackLetter,
+            Text(
+                text = fallbackLetter.ifBlank { "A" },
                 color = Color.White,
-                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                fontSize = androidx.compose.ui.unit.TextUnit(size.value / 2.2f, androidx.compose.ui.unit.TextUnitType.Sp)
+                fontWeight = FontWeight.Bold,
+                fontSize = (size.value * 0.45f).sp
             )
         }
+    }
+}
+
+private fun drawableToBitmapSafe(drawable: Drawable, targetSize: Int): Bitmap? {
+    return try {
+        val size = targetSize.coerceAtLeast(48)
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        drawable.setBounds(0, 0, canvas.width, canvas.height)
+        drawable.draw(canvas)
+        bitmap
+    } catch (_: Exception) {
+        null
+    }
+}
+
+private fun loadIconFromApkUri(context: Context, uri: Uri, isSplit: Boolean): Drawable? {
+    val tempFile = File(context.cacheDir, "icon_temp_${System.currentTimeMillis()}.apk")
+    return try {
+        if (isSplit) {
+            context.contentResolver.openInputStream(uri)?.use { inStream ->
+                ZipInputStream(inStream).use { zip ->
+                    var entry = zip.nextEntry
+                    while (entry != null) {
+                        if (entry.name.endsWith(".apk", true)) {
+                            tempFile.outputStream().use { out -> zip.copyTo(out) }
+                            break
+                        }
+                        entry = zip.nextEntry
+                    }
+                }
+            }
+        } else {
+            context.contentResolver.openInputStream(uri)?.use { inStream ->
+                tempFile.outputStream().use { out -> inStream.copyTo(out) }
+            }
+        }
+
+        if (!tempFile.exists() || tempFile.length() == 0L) return null
+
+        val pm = context.packageManager
+        val pkgInfo = pm.getPackageArchiveInfo(tempFile.absolutePath, 0) ?: return null
+        val appInfo = pkgInfo.applicationInfo ?: return null
+        appInfo.sourceDir = tempFile.absolutePath
+        appInfo.publicSourceDir = tempFile.absolutePath
+        appInfo.loadIcon(pm)
+    } catch (_: Exception) {
+        null
+    } finally {
+        if (tempFile.exists()) tempFile.delete()
     }
 }

@@ -20,21 +20,18 @@ import com.app.apkextractor.data.local.ThemeMode
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class ApkExtractorViewModel(app: Application) : AndroidViewModel(app) {
 
     private val preferences = AppPreferences(app)
     private val database = AppDatabase.getInstance(app)
     private val repo = ApkRepository(app, preferences, database)
 
-    // Store reference to extraction job so we can cancel it
     private var extractionJob: Job? = null
 
     // ── Settings ──────────────────────────────────────────────────
@@ -74,7 +71,6 @@ class ApkExtractorViewModel(app: Application) : AndroidViewModel(app) {
         apps.map { it.copy(isFavorite = it.packageName in favSet) }.toImmutableList()
     }.stateIn(viewModelScope, SharingStarted.Eagerly, persistentListOf())
 
-    // Instant, reactive counts
     val installedCount: StateFlow<Int> = allApps
         .map { list -> list.count { !it.isSystemApp } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, 0)
@@ -87,6 +83,10 @@ class ApkExtractorViewModel(app: Application) : AndroidViewModel(app) {
         .map { list -> list.count { it.isFavorite } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, 0)
 
+    val splitCount: StateFlow<Int> = allApps
+        .map { list -> list.count { it.isSplit } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, 0)
+
     val favoriteApps: StateFlow<ImmutableList<InstalledAppUi>> = allApps
         .map { list -> list.filter { it.isFavorite }.toImmutableList() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, persistentListOf())
@@ -95,36 +95,50 @@ class ApkExtractorViewModel(app: Application) : AndroidViewModel(app) {
     private val _extractionState = MutableStateFlow<ExtractionUiState>(ExtractionUiState.Idle)
     val extractionState: StateFlow<ExtractionUiState> = _extractionState.asStateFlow()
 
-    // ── Extracted Files ──────────────────────────────────────────
+    // ── Extracted Files & Loading State ──────────────────────────
     private val _extractedFiles = MutableStateFlow<List<Pair<ExtractedFileUi, Uri>>>(emptyList())
     val extractedFiles: StateFlow<List<Pair<ExtractedFileUi, Uri>>> = _extractedFiles.asStateFlow()
+
+    private val _isLoadingExtracted = MutableStateFlow(false)
+    val isLoadingExtracted: StateFlow<Boolean> = _isLoadingExtracted.asStateFlow()
 
     val extractedCount: StateFlow<Int> = _extractedFiles
         .map { it.size }
         .stateIn(viewModelScope, SharingStarted.Eagerly, 0)
 
-    // ── Selected App ─────────────────────────────────────────────
     private val _selectedApp = MutableStateFlow<InstalledAppUi?>(null)
     val selectedApp: StateFlow<InstalledAppUi?> = _selectedApp.asStateFlow()
 
-    // ── History ──────────────────────────────────────────────────
     val extractionHistory = repo.extractionHistory
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     init {
-        // Automatically scan installed apps in background on launch
         viewModelScope.launch(Dispatchers.IO) {
             showSystemApps.collect { include ->
                 _rawApps.value = repo.getInstalledApps(include, favoritePackageNames.value.toSet())
             }
         }
 
-        // Automatically scan folder on boot / whenever destination folder changes
         viewModelScope.launch(Dispatchers.IO) {
             extractionFolderUri.collect { uriStr ->
-                val uri = uriStr?.let { Uri.parse(it) }
-                _extractedFiles.value = repo.listExtractedFiles(uri)
+                loadExtractedFiles(uriStr?.let { Uri.parse(it) })
             }
+        }
+    }
+
+    private suspend fun loadExtractedFiles(uri: Uri?) {
+        _isLoadingExtracted.value = true
+        try {
+            _extractedFiles.value = repo.listExtractedFiles(uri)
+        } finally {
+            _isLoadingExtracted.value = false
+        }
+    }
+
+    fun refreshExtractedFiles() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val uri = extractionFolderUri.value?.let { Uri.parse(it) }
+            loadExtractedFiles(uri)
         }
     }
 
@@ -162,9 +176,8 @@ class ApkExtractorViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { repo.toggleFavorite(packageName) }
     }
 
-    // ── Extraction flow ──────────────────────────────────────────
     fun extractApps(apps: List<InstalledAppUi>, destinationTreeUri: Uri) {
-        extractionJob?.cancel() // Cancel any ongoing extraction if a new one starts
+        extractionJob?.cancel()
 
         extractionJob = viewModelScope.launch {
             for (app in apps) {
@@ -193,9 +206,7 @@ class ApkExtractorViewModel(app: Application) : AndroidViewModel(app) {
                         savedPath = extractionFolderLabel.value
                     )
                 }.onFailure { error ->
-                    if (error is CancellationException) {
-                        throw error // Rethrow to break the coroutine normally
-                    }
+                    if (error is CancellationException) throw error
                     _extractionState.value = ExtractionUiState.Failed(
                         appName = app.appName,
                         reason = error.message ?: "Unknown error occurred"
@@ -208,17 +219,9 @@ class ApkExtractorViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun resetExtractionState() {
-        extractionJob?.cancel() // Explicitly stop extraction
+        extractionJob?.cancel()
         extractionJob = null
         _extractionState.value = ExtractionUiState.Idle
-    }
-
-    fun refreshExtractedFiles() {
-        viewModelScope.launch(Dispatchers.IO) {
-            val uriString = extractionFolderUri.value
-            val uri = uriString?.let { Uri.parse(it) }
-            _extractedFiles.value = repo.listExtractedFiles(uri)
-        }
     }
 
     fun deleteExtractedFile(fileUri: Uri) {
@@ -227,31 +230,32 @@ class ApkExtractorViewModel(app: Application) : AndroidViewModel(app) {
             refreshExtractedFiles()
         }
     }
-
+    fun deleteMultipleExtractedFiles(uris: List<Uri>) {
+        viewModelScope.launch(Dispatchers.IO) {
+            for (uri in uris) {
+                repo.deleteExtractedFile(uri)
+            }
+            refreshExtractedFiles()
+        }
+    }
     fun setExtractionFolder(uri: Uri) {
         viewModelScope.launch {
             repo.setExtractionFolder(uri)
             refreshExtractedFiles()
         }
     }
-    val splitCount: StateFlow<Int> = allApps
-        .map { list -> list.count { it.isSplit } }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, 0)
+
     fun getFreeStorageLabel(): String = repo.getFreeStorageLabel()
     fun isStorageLow(): Boolean = repo.isStorageLow()
 
-    // ── Actions ───────────────────────────────────────────────────
     fun shareApk(fileUri: Uri) = repo.shareApk(fileUri)
     fun shareMultiple(fileUris: List<Uri>) = repo.shareApksMultiple(fileUris)
     fun installApk(uri: Uri, fileName: String) = viewModelScope.launch {
-        repo.installApk(uri, fileName).onFailure { /* show snackbar/toast with it.message */ }
+        repo.installApk(uri, fileName).onFailure { }
     }
     fun openApp(packageName: String) = repo.openApp(packageName)
     fun uninstallApp(packageName: String) = repo.uninstallApp(packageName)
-
-    fun clearHistory() {
-        viewModelScope.launch { repo.clearHistory() }
-    }
+    fun clearHistory() { viewModelScope.launch { repo.clearHistory() } }
 
     val notificationsEnabled: StateFlow<Boolean> = preferences.notificationsEnabled
         .stateIn(viewModelScope, SharingStarted.Eagerly, true)

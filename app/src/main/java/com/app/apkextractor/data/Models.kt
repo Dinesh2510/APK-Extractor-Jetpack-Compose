@@ -45,10 +45,10 @@ data class ExtractedFileUi(
     val iconLetter: String,
     // Add these fields to hold the real data
     val packageName: String = "",
-    val versionName: String = "1.0",
-    val versionCode: String = "1",
-    val targetSdk: String = "34",
-    val minSdk: String = "26",
+    val versionName: String = "",
+    val versionCode: String = "",
+    val targetSdk: String = "",
+    val minSdk: String = "",
     val isSplit: Boolean = false,
     val isPlayStore: Boolean = false,
     val filePath: String = "" // <-- Added this field
