@@ -1,7 +1,3 @@
-
-// ────────────────────────────────────────────────────────────────
-// 9b. EXTRACTED FILES — Real Data Variant with Dynamic Real-Time Calculations
-// ────────────────────────────────────────────────────────────────
 /*
  * Project     : APK Extractor
  * File        : ExtractedFilesScreenReal.kt
@@ -50,13 +46,16 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.tooling.preview.Devices
+import androidx.compose.ui.tooling.preview.Preview
 import com.app.apkextractor.data.ExtractedFileUi
 import com.app.apkextractor.ui.components.ApkAlertDialog
 import com.app.apkextractor.ui.components.AppIconImage
 import com.app.apkextractor.ui.components.EmptyState
 import com.app.apkextractor.ui.theme.ApkColors
+import com.app.apkextractor.ui.theme.ApkExtractorTheme
+import com.app.apkextractor.ui.theme.scaledDp
+import com.app.apkextractor.ui.theme.scaledSp
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -64,10 +63,10 @@ import java.util.Locale
 fun ExtractedFilesScreenReal(
     files: List<Pair<ExtractedFileUi, Uri>>,
     isLoading: Boolean = false,
-    onBack: () -> Unit,
-    onShare: (Uri) -> Unit,
-    onInstall: (Uri, String) -> Unit,
-    onDelete: (Uri) -> Unit,
+    onBack: () -> Unit = {},
+    onShare: (Uri) -> Unit = {},
+    onInstall: (Uri, String) -> Unit = { _, _ -> },
+    onDelete: (Uri) -> Unit = {},
     onDeleteMultiple: (List<Uri>) -> Unit = { uris -> uris.forEach(onDelete) }
 ) {
     var fileToDelete by remember { mutableStateOf<Pair<ExtractedFileUi, Uri>?>(null) }
@@ -106,7 +105,7 @@ fun ExtractedFilesScreenReal(
                             else -> "Extracted Files (${files.size})"
                         },
                         fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp
+                        fontSize = 18.scaledSp
                     )
                 },
                 actions = {
@@ -160,13 +159,13 @@ fun ExtractedFilesScreenReal(
                     ) {
                         CircularProgressIndicator(
                             color = Color(0xFF3B82F6),
-                            strokeWidth = 3.dp,
-                            modifier = Modifier.size(48.dp)
+                            strokeWidth = 3.scaledDp,
+                            modifier = Modifier.size(48.scaledDp)
                         )
-                        Spacer(Modifier.height(16.dp))
+                        Spacer(Modifier.height(16.scaledDp))
                         Text(
                             text = "Reading storage directory...",
-                            fontSize = 14.sp,
+                            fontSize = 14.scaledSp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -224,7 +223,7 @@ fun ExtractedFilesScreenReal(
                                     }
                                 )
                             }
-                            item { Spacer(Modifier.height(80.dp)) }
+                            item { Spacer(Modifier.height(80.scaledDp)) }
                         }
                     }
                 }
@@ -355,7 +354,7 @@ private fun SwipeableSelectableFileRow(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(color)
-                    .padding(horizontal = 24.dp),
+                    .padding(horizontal = 24.scaledDp),
                 contentAlignment = if (direction == SwipeToDismissBoxValue.StartToEnd) Alignment.CenterStart else Alignment.CenterEnd
             ) {
                 Icon(
@@ -378,7 +377,7 @@ private fun SwipeableSelectableFileRow(
                         onClick = onClick,
                         onLongClick = onLongClick
                     )
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                    .padding(horizontal = 16.scaledDp, vertical = 12.scaledDp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // Animated Checkbox when in Selection Mode
@@ -394,7 +393,7 @@ private fun SwipeableSelectableFileRow(
                             checkedColor = Color(0xFF3B82F6),
                             checkmarkColor = Color.White
                         ),
-                        modifier = Modifier.padding(end = 12.dp)
+                        modifier = Modifier.padding(end = 12.scaledDp)
                     )
                 }
 
@@ -403,26 +402,26 @@ private fun SwipeableSelectableFileRow(
                     packageName = file.packageName,
                     fallbackLetter = file.iconLetter,
                     fallbackColor = file.iconBg1,
-                    size = 48.dp,
+                    size = 48.scaledDp,
                     fileUri = fileUri,
                     isSplit = file.isSplit
                 )
 
-                Spacer(Modifier.width(16.dp))
+                Spacer(Modifier.width(16.scaledDp))
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = file.fileName,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 14.sp,
+                        fontSize = 14.scaledSp,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(4.scaledDp))
                     Text(
                         text = "${file.sizeLabel} • ${file.dateLabel}",
-                        fontSize = 12.sp,
+                        fontSize = 12.scaledSp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -468,15 +467,15 @@ private fun StorageHeaderSection(extractedFiles: List<Pair<ExtractedFileUi, Uri>
         modifier = Modifier
             .fillMaxWidth()
             .clickable { expanded = !expanded }
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .padding(horizontal = 16.scaledDp, vertical = 12.scaledDp)
     ) {
-        Text("Space taken by Backups:", color = Color(0xFF3B82F6), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-        Spacer(Modifier.height(10.dp))
+        Text("Space taken by Backups:", color = Color(0xFF3B82F6), fontWeight = FontWeight.SemiBold, fontSize = 14.scaledSp)
+        Spacer(Modifier.height(10.scaledDp))
 
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(8.dp)
+                .height(8.scaledDp)
                 .clip(CircleShape)
                 .background(Color.DarkGray.copy(alpha = 0.3f))
         ) {
@@ -484,10 +483,10 @@ private fun StorageHeaderSection(extractedFiles: List<Pair<ExtractedFileUi, Uri>
             Box(modifier = Modifier.fillMaxWidth(backupRatio).fillMaxHeight().background(Color(0xFF3B82F6)))
         }
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(8.scaledDp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(percentStr, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("$backupSpaceStr / $totalSpaceStr", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(percentStr, fontSize = 13.scaledSp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("$backupSpaceStr / $totalSpaceStr", fontSize = 13.scaledSp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
 
         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -499,7 +498,7 @@ private fun StorageHeaderSection(extractedFiles: List<Pair<ExtractedFileUi, Uri>
         }
 
         if (expanded) {
-            Column(modifier = Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(modifier = Modifier.padding(top = 8.scaledDp), verticalArrangement = Arrangement.spacedBy(6.scaledDp)) {
                 StorageLegendRow(Color(0xFF3B82F6), "Extracted Backups ($backupSpaceStr)")
                 StorageLegendRow(Color(0xFF283593), "Used Space on device (${Formatter.formatFileSize(context, usedBytes)})")
                 StorageLegendRow(Color.DarkGray.copy(alpha = 0.8f), "Device Space total ($totalSpaceStr)")
@@ -527,9 +526,9 @@ private fun parseSizeLabelToBytes(sizeLabel: String): Long {
 @Composable
 private fun StorageLegendRow(color: Color, label: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(color))
-        Spacer(Modifier.width(8.dp))
-        Text(label, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Box(modifier = Modifier.size(10.scaledDp).clip(CircleShape).background(color))
+        Spacer(Modifier.width(8.scaledDp))
+        Text(label, fontSize = 13.scaledSp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -549,29 +548,29 @@ private fun ExtractedFileDetailsSheet(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 8.dp)
+            .padding(horizontal = 20.scaledDp, vertical = 8.scaledDp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             AppIconImage(
                 packageName = file.packageName,
                 fallbackLetter = file.iconLetter,
                 fallbackColor = file.iconBg1,
-                size = 56.dp,
+                size = 56.scaledDp,
                 fileUri = uri,
                 isSplit = file.isSplit
             )
-            Spacer(Modifier.width(16.dp))
+            Spacer(Modifier.width(16.scaledDp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(file.appName, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurface)
-                Text(file.packageName, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(file.appName, fontWeight = FontWeight.Bold, fontSize = 18.scaledSp, color = MaterialTheme.colorScheme.onSurface)
+                Text(file.packageName, fontSize = 13.scaledSp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(16.scaledDp))
         HorizontalDivider(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f))
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(16.scaledDp))
 
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.scaledDp)) {
             SheetDetailRow("APK Source-Uri", uri.toString())
             SheetDetailRow("APK file name", file.fileName)
             SheetDetailRow("APK Type", if (file.isSplit) "Split APK (APKS)" else "Base APK")
@@ -583,15 +582,15 @@ private fun ExtractedFileDetailsSheet(
             SheetDetailRow("Version number", file.versionCode)
         }
 
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(24.scaledDp))
 
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
                 .navigationBarsPadding()
-                .padding(bottom = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(bottom = 16.scaledDp),
+            horizontalArrangement = Arrangement.spacedBy(12.scaledDp)
         ) {
             SheetActionButton(Icons.Filled.Share, "Share", onShare)
             SheetActionButton(Icons.Filled.Android, "Install", onInstall)
@@ -616,7 +615,7 @@ private fun SheetDetailRow(label: String, value: String) {
                 append(value)
             }
         },
-        fontSize = 13.sp,
+        fontSize = 13.scaledSp,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis
     )
@@ -626,15 +625,115 @@ private fun SheetDetailRow(label: String, value: String) {
 private fun SheetActionButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(12.scaledDp))
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f), RoundedCornerShape(12.dp))
+            .border(1.scaledDp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f), RoundedCornerShape(12.scaledDp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 16.scaledDp, vertical = 10.scaledDp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, contentDescription = label, tint = Color(0xFF3B82F6), modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+        Icon(icon, contentDescription = label, tint = Color(0xFF3B82F6), modifier = Modifier.size(18.scaledDp))
+        Spacer(Modifier.width(8.scaledDp))
+        Text(label, fontSize = 13.scaledSp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+    }
+}
+
+// ============================================================================
+// DUMMY DATA & PREVIEWS (EASY TO REMOVE IN THE FUTURE)
+// Everything below this line can be deleted without breaking the screen.
+// ============================================================================
+
+private val PreviewDummyExtractedFiles = listOf(
+    ExtractedFileUi(
+        fileName = "WhatsApp_v2.24.12.7.apk",
+        appName = "WhatsApp Messenger",
+        sizeLabel = "42.8 MB",
+        dateLabel = "14 Oct 2026",
+        iconBg1 = Color(0xFF25D366),
+        iconBg2 = null,
+        iconLetter = "W",
+        packageName = "com.whatsapp",
+        versionName = "2.24.12.7",
+        versionCode = "2412070",
+        minSdk = "21",
+        targetSdk = "34",
+        isSplit = false,
+        isPlayStore = true
+    ) to Uri.parse("content://dummy/whatsapp.apk"),
+    ExtractedFileUi(
+        fileName = "Spotify_v8.9.74.apks",
+        appName = "Spotify",
+        sizeLabel = "58.5 MB",
+        dateLabel = "12 Oct 2026",
+        iconBg1 = Color(0xFF1DB954),
+        iconBg2 = null,
+        iconLetter = "S",
+        packageName = "com.spotify.music",
+        versionName = "8.9.74",
+        versionCode = "8974001",
+        minSdk = "26",
+        targetSdk = "35",
+        isSplit = true,
+        isPlayStore = true
+    ) to Uri.parse("content://dummy/spotify.apks"),
+    ExtractedFileUi(
+        fileName = "Telegram_v10.14.5.apk",
+        appName = "Telegram",
+        sizeLabel = "72.1 MB",
+        dateLabel = "10 Oct 2026",
+        iconBg1 = Color(0xFF29A9EB),
+        iconBg2 = null,
+        iconLetter = "T",
+        packageName = "org.telegram.messenger",
+        versionName = "10.14.5",
+        versionCode = "101450",
+        minSdk = "23",
+        targetSdk = "34",
+        isSplit = false,
+        isPlayStore = false
+    ) to Uri.parse("content://dummy/telegram.apk")
+)
+
+// ── 1. Phone Previews ─────────────────────────────────────────
+@Preview(name = "1. Phone - Dark Theme", device = Devices.PHONE, showBackground = true)
+@Composable
+private fun PreviewExtractedFilesPhoneDark() {
+    ApkExtractorTheme(darkTheme = true) {
+        ExtractedFilesScreenReal(files = PreviewDummyExtractedFiles)
+    }
+}
+
+@Preview(name = "2. Phone - Light Theme", device = Devices.PHONE, showBackground = true)
+@Composable
+private fun PreviewExtractedFilesPhoneLight() {
+    ApkExtractorTheme(darkTheme = false) {
+        ExtractedFilesScreenReal(files = PreviewDummyExtractedFiles)
+    }
+}
+
+// ── 2. Tablet Preview ─────────────────────────────────────────
+@Preview(name = "3. Tablet 10-inch - Dark", device = Devices.TABLET, showBackground = true)
+@Composable
+private fun PreviewExtractedFilesTabletDark() {
+    ApkExtractorTheme(darkTheme = true) {
+        ExtractedFilesScreenReal(files = PreviewDummyExtractedFiles)
+    }
+}
+
+// ── 3. Android TV Preview ─────────────────────────────────────
+@Preview(name = "4. Android TV 1080p - Dark", device = Devices.TV_1080p, showBackground = true)
+@Composable
+private fun PreviewExtractedFilesTvDark() {
+    ApkExtractorTheme(darkTheme = true) {
+        ExtractedFilesScreenReal(files = PreviewDummyExtractedFiles)
+    }
+}
+
+// ── 4. Foldable Preview ───────────────────────────────────────
+@Preview(name = "5. Foldable Screen - Dark", device = Devices.FOLDABLE, showBackground = true)
+@Composable
+private fun PreviewExtractedFilesFoldableDark() {
+    ApkExtractorTheme(darkTheme = true) {
+        ExtractedFilesScreenReal(files = PreviewDummyExtractedFiles)
     }
 }

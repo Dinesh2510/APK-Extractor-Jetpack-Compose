@@ -8,19 +8,17 @@
  */
 
 package com.app.apkextractor.ui.screens
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.layout.offset
-import androidx.compose.runtime.getValue
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
-import android.widget.Toast
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -33,24 +31,21 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
-import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.VpnKey
 import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material.icons.filled.Work
 import androidx.compose.material3.Card
@@ -64,6 +59,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -73,12 +69,15 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.tooling.preview.Devices
+import androidx.compose.ui.tooling.preview.Preview
 import com.app.apkextractor.R
+import com.app.apkextractor.ui.theme.ApkExtractorTheme
+import com.app.apkextractor.ui.theme.scaledDp
+import com.app.apkextractor.ui.theme.scaledSp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -87,16 +86,16 @@ fun HomeDashboardScreen(
     systemCount: Int = 120,
     extractedCount: Int = 10,
     favoritesCount: Int = 5,
-    onOpenDrawer: () -> Unit,
-    onOpenSearch: () -> Unit,
-    onOpenInstalled: () -> Unit,
-    onOpenSystem: () -> Unit,
-    onOpenExtracted: () -> Unit,
-    onOpenFavorites: () -> Unit,
-    onBackupClick: () -> Unit,
+    onOpenDrawer: () -> Unit = {},
+    onOpenSearch: () -> Unit = {},
+    onOpenInstalled: () -> Unit = {},
+    onOpenSystem: () -> Unit = {},
+    onOpenExtracted: () -> Unit = {},
+    onOpenFavorites: () -> Unit = {},
+    onBackupClick: () -> Unit = {},
     githubUrl: String = "https://github.com/Dinesh2510",
     youtubeUrl: String = "https://www.youtube.com/@PixeldesignDeveloper",
-    websiteUrl: String = "https://pixedev.in",
+    websiteUrl: String = "https://pixeldev.in",
     linkedinUrl: String = "https://linkedin.com",
     supportEmail: String = "support@example.com",
     onOpenGithub: (() -> Unit)? = null,
@@ -107,6 +106,7 @@ fun HomeDashboardScreen(
 ) {
     val context = LocalContext.current
     val isDark = isSystemInDarkTheme()
+    val isPreview = LocalInspectionMode.current
 
     // ── Base Theme Colors ──
     val screenBg = MaterialTheme.colorScheme.background
@@ -114,10 +114,9 @@ fun HomeDashboardScreen(
     val textPrimary = MaterialTheme.colorScheme.onSurface
     val textSecondary = MaterialTheme.colorScheme.onSurfaceVariant
 
-// ── Infinite Pulse Animation ──
+    // ── Infinite Pulse Animation ──
     val infinitePulse = rememberInfiniteTransition(label = "ytPulseDot")
 
-// Outer wave ring expanding and fading out
     val pulseScale by infinitePulse.animateFloat(
         initialValue = 1f,
         targetValue = 2.4f,
@@ -138,14 +137,13 @@ fun HomeDashboardScreen(
         label = "dotAlpha"
     )
 
-
-// Diagonal linear gradient (Start: Top-Left -> End: Bottom-Right)
+    // Diagonal linear gradient (Start: Top-Left -> End: Bottom-Right)
     val bannerBrush = Brush.linearGradient(
         colors = if (isDark) {
             listOf(
-                Color(0xFF2E5BFF), // Vibrant indigo-blue highlight
-                Color(0xFF1E40AF), // Deep blue midtone
-                Color(0xFF172554)  // Dark navy anchor
+                Color(0xFF2E5BFF),
+                Color(0xFF1E40AF),
+                Color(0xFF172554)
             )
         } else {
             listOf(
@@ -157,6 +155,7 @@ fun HomeDashboardScreen(
         start = Offset(0f, 0f),
         end = Offset.Infinite
     )
+
     // ── Dynamic Stat Colors ──
     val installedIconBg = if (isDark) Color(0xFF10B981) else Color(0xFF10B981).copy(alpha = 0.15f)
     val installedIconColor = if (isDark) Color.White else Color(0xFF059669)
@@ -171,7 +170,7 @@ fun HomeDashboardScreen(
     val favoriteIconColor = if (isDark) Color.White else Color(0xFFDC2626)
 
     // ── Social Link Colors ──
-    val githubColor = Color( 0xFFF59E0B)
+    val githubColor = Color(0xFFF59E0B)
     val youtubeColor = Color(0xFFFF0000)
     val websiteColor = Color(0xFF2563EB)
     val linkedinColor = Color(0xFF0A66C2)
@@ -180,7 +179,6 @@ fun HomeDashboardScreen(
     // ── Banner Animation Setup ──
     val infiniteTransition = rememberInfiniteTransition(label = "bannerAnimation")
 
-    // Smooth vertical float animation
     val offsetY by infiniteTransition.animateFloat(
         initialValue = -4f,
         targetValue = 4f,
@@ -191,7 +189,6 @@ fun HomeDashboardScreen(
         label = "floatAnimation"
     )
 
-
     Scaffold(
         topBar = {
             CenterAlignedTopAppBar(
@@ -201,7 +198,7 @@ fun HomeDashboardScreen(
                     }
                 },
                 title = {
-                    Text(text = "APK Extractor", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = textPrimary)
+                    Text(text = "APK Extractor", fontWeight = FontWeight.Bold, fontSize = 18.scaledSp, color = textPrimary)
                 },
                 actions = {
                     IconButton(onClick = onOpenSearch) {
@@ -217,19 +214,19 @@ fun HomeDashboardScreen(
             modifier = Modifier
                 .padding(padding)
                 .fillMaxSize()
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = 20.scaledDp)
         ) {
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(8.scaledDp))
 
             // ── Backup Banner ────────────────────────────────────────────────
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(130.dp)
-                    .clip(RoundedCornerShape(20.dp))
+                    .height(130.scaledDp)
+                    .clip(RoundedCornerShape(20.scaledDp))
                     .background(bannerBrush)
                     .clickable(onClick = onBackupClick)
-                    .padding(horizontal = 20.dp, vertical = 18.dp)
+                    .padding(horizontal = 20.scaledDp, vertical = 18.scaledDp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxSize(),
@@ -240,24 +237,24 @@ fun HomeDashboardScreen(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.Center
                     ) {
-                        Text(text = "Backup Your Apps", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.height(6.dp))
+                        Text(text = "Backup Your Apps", color = Color.White, fontSize = 17.scaledSp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(6.scaledDp))
                         Text(
                             text = "Keep a safe copy of\nyour installed apps.",
                             color = Color.White.copy(alpha = 0.85f),
-                            fontSize = 13.sp,
-                            lineHeight = 18.sp,
+                            fontSize = 13.scaledSp,
+                            lineHeight = 18.scaledSp,
                             fontWeight = FontWeight.Medium
                         )
                     }
 
                     // ── Animated Logo Box ──
-                    val boxShape = RoundedCornerShape(16.dp)
+                    val boxShape = RoundedCornerShape(16.scaledDp)
 
                     Box(
                         modifier = Modifier
-                            .offset(y = offsetY.dp)
-                            .size(76.dp)
+                            .offset(y = offsetY.scaledDp)
+                            .size(76.scaledDp)
                             .clip(boxShape),
                         contentAlignment = Alignment.Center
                     ) {
@@ -272,10 +269,10 @@ fun HomeDashboardScreen(
                 }
             }
 
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(18.scaledDp))
 
             // ── Grid Cards (Row 1) ───────────────────────────────────────────
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.scaledDp)) {
                 DashboardStatCard(
                     title = "Installed Apps", count = installedCount, icon = Icons.Filled.Folder,
                     iconBgColor = installedIconBg, iconTint = installedIconColor, cardBgColor = cardBg,
@@ -290,10 +287,10 @@ fun HomeDashboardScreen(
                 )
             }
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(14.scaledDp))
 
             // ── Grid Cards (Row 2) ───────────────────────────────────────────
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.scaledDp)) {
                 DashboardStatCard(
                     title = "Extracted Files", count = extractedCount, icon = Icons.Filled.Folder,
                     iconBgColor = extractedIconBg, iconTint = extractedIconColor, cardBgColor = cardBg,
@@ -308,11 +305,11 @@ fun HomeDashboardScreen(
                 )
             }
 
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(28.scaledDp))
 
             // ── Connect & Support Section (Single Adaptive Row) ─────────────
-            Text(text = "Connect & Support", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = textPrimary)
-            Spacer(Modifier.height(16.dp))
+            Text(text = "Connect & Support", fontWeight = FontWeight.Bold, fontSize = 16.scaledSp, color = textPrimary)
+            Spacer(Modifier.height(16.scaledDp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -324,28 +321,36 @@ fun HomeDashboardScreen(
                     icon = Icons.Filled.Code,
                     brandColor = githubColor,
                     textColor = textSecondary,
-                    onClick = { onOpenGithub?.invoke() ?: openUrl(context, githubUrl) }
+                    onClick = {
+                        if (!isPreview) {
+                            onOpenGithub?.invoke() ?: openUrl(context, githubUrl)
+                        }
+                    }
                 )
                 Box(contentAlignment = Alignment.TopEnd) {
                     SocialLinkButton(
                         label = "YouTube",
                         icon = Icons.Filled.PlayCircle,
-                        brandColor = Color(0xFFFF0000),
+                        brandColor = youtubeColor,
                         textColor = textSecondary,
-                        onClick = { openUrl(context, youtubeUrl) }
+                        onClick = {
+                            if (!isPreview) {
+                                onOpenYoutube?.invoke() ?: openUrl(context, youtubeUrl)
+                            }
+                        }
                     )
 
                     // Glowing Blinking Beacon Dot
                     Box(
                         modifier = Modifier
-                            .offset(x = (-2).dp, y = 2.dp)
-                            .size(10.dp),
+                            .offset(x = (-2).scaledDp, y = 2.scaledDp)
+                            .size(10.scaledDp),
                         contentAlignment = Alignment.Center
                     ) {
                         // Outer pulsing radar wave
                         Box(
                             modifier = Modifier
-                                .size(8.dp)
+                                .size(8.scaledDp)
                                 .scale(pulseScale)
                                 .clip(CircleShape)
                                 .background(Color(0xFFFF0000).copy(alpha = pulseAlpha))
@@ -353,7 +358,7 @@ fun HomeDashboardScreen(
                         // Solid center core dot
                         Box(
                             modifier = Modifier
-                                .size(7.dp)
+                                .size(7.scaledDp)
                                 .clip(CircleShape)
                                 .background(Color(0xFFFF0000))
                         )
@@ -364,25 +369,37 @@ fun HomeDashboardScreen(
                     icon = Icons.Filled.Language,
                     brandColor = websiteColor,
                     textColor = textSecondary,
-                    onClick = { onOpenWebsite?.invoke() ?: openUrl(context, websiteUrl) }
+                    onClick = {
+                        if (!isPreview) {
+                            onOpenWebsite?.invoke() ?: openUrl(context, websiteUrl)
+                        }
+                    }
                 )
                 SocialLinkButton(
                     label = "LinkedIn",
                     icon = Icons.Filled.Work,
                     brandColor = linkedinColor,
                     textColor = textSecondary,
-                    onClick = { onOpenLinkedin?.invoke() ?: openUrl(context, linkedinUrl) }
+                    onClick = {
+                        if (!isPreview) {
+                            onOpenLinkedin?.invoke() ?: openUrl(context, linkedinUrl)
+                        }
+                    }
                 )
                 SocialLinkButton(
                     label = "Support",
                     icon = Icons.Filled.Email,
                     brandColor = supportColor,
                     textColor = textSecondary,
-                    onClick = { onOpenSupport?.invoke() ?: openSupportEmail(context, supportEmail) }
+                    onClick = {
+                        if (!isPreview) {
+                            onOpenSupport?.invoke() ?: openSupportEmail(context, supportEmail)
+                        }
+                    }
                 )
             }
 
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(24.scaledDp))
         }
     }
 }
@@ -401,26 +418,26 @@ private fun DashboardStatCard(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    val iconShape = if (isDarkTheme) RoundedCornerShape(16.dp) else CircleShape
+    val iconShape = if (isDarkTheme) RoundedCornerShape(16.scaledDp) else CircleShape
 
     Card(
         modifier = modifier
-            .height(148.dp)
+            .height(148.scaledDp)
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(20.scaledDp),
         colors = CardDefaults.cardColors(containerColor = cardBgColor),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (isDarkTheme) 0.dp else 2.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = if (isDarkTheme) 0.scaledDp else 2.scaledDp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(vertical = 18.dp, horizontal = 12.dp),
+                .padding(vertical = 18.scaledDp, horizontal = 12.scaledDp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
             Box(
                 modifier = Modifier
-                    .size(48.dp)
+                    .size(48.scaledDp)
                     .clip(iconShape)
                     .background(iconBgColor),
                 contentAlignment = Alignment.Center
@@ -429,24 +446,24 @@ private fun DashboardStatCard(
                     imageVector = icon,
                     contentDescription = title,
                     tint = iconTint,
-                    modifier = Modifier.size(24.dp)
+                    modifier = Modifier.size(24.scaledDp)
                 )
             }
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(14.scaledDp))
 
             Text(
                 text = title,
-                fontSize = 13.sp,
+                fontSize = 13.scaledSp,
                 fontWeight = FontWeight.SemiBold,
                 color = textPrimary
             )
 
-            Spacer(Modifier.height(3.dp))
+            Spacer(Modifier.height(3.scaledDp))
 
             Text(
                 text = "($count)",
-                fontSize = 12.sp,
+                fontSize = 12.scaledSp,
                 color = textSecondary,
                 fontWeight = FontWeight.Medium
             )
@@ -468,7 +485,7 @@ private fun SocialLinkButton(
     ) {
         Box(
             modifier = Modifier
-                .size(48.dp)
+                .size(48.scaledDp)
                 .clip(CircleShape)
                 .background(brandColor.copy(alpha = 0.12f)),
             contentAlignment = Alignment.Center
@@ -477,15 +494,15 @@ private fun SocialLinkButton(
                 imageVector = icon,
                 contentDescription = label,
                 tint = brandColor,
-                modifier = Modifier.size(22.dp)
+                modifier = Modifier.size(22.scaledDp)
             )
         }
 
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(6.scaledDp))
 
         Text(
             text = label,
-            fontSize = 10.sp,
+            fontSize = 10.scaledSp,
             color = textColor,
             fontWeight = FontWeight.Medium
         )
@@ -513,5 +530,110 @@ private fun openSupportEmail(context: Context, email: String) {
         context.startActivity(intent)
     } catch (e: Exception) {
         Toast.makeText(context, "No email app found", Toast.LENGTH_SHORT).show()
+    }
+}
+
+// ============================================================================
+// DUMMY DATA & PREVIEWS (EASY TO REMOVE IN THE FUTURE)
+// Everything below this line can be deleted without breaking the screen.
+// ============================================================================
+
+@Preview(name = "1. Phone - Dark Theme", device = Devices.PHONE, showBackground = true)
+@Composable
+private fun PreviewHomeDashboardPhoneDark() {
+    ApkExtractorTheme(darkTheme = true) {
+        HomeDashboardScreen(
+            installedCount = 78,
+            systemCount = 145,
+            extractedCount = 14,
+            favoritesCount = 8,
+            onOpenDrawer = {},
+            onOpenSearch = {},
+            onOpenInstalled = {},
+            onOpenSystem = {},
+            onOpenExtracted = {},
+            onOpenFavorites = {},
+            onBackupClick = {}
+        )
+    }
+}
+
+@Preview(name = "2. Phone - Light Theme", device = Devices.PHONE, showBackground = true)
+@Composable
+private fun PreviewHomeDashboardPhoneLight() {
+    ApkExtractorTheme(darkTheme = false) {
+        HomeDashboardScreen(
+            installedCount = 78,
+            systemCount = 145,
+            extractedCount = 14,
+            favoritesCount = 8,
+            onOpenDrawer = {},
+            onOpenSearch = {},
+            onOpenInstalled = {},
+            onOpenSystem = {},
+            onOpenExtracted = {},
+            onOpenFavorites = {},
+            onBackupClick = {}
+        )
+    }
+}
+
+@Preview(name = "3. Tablet 10-inch", device = Devices.TABLET, showBackground = true)
+@Composable
+private fun PreviewHomeDashboardTablet() {
+    ApkExtractorTheme(darkTheme = true) {
+        HomeDashboardScreen(
+            installedCount = 112,
+            systemCount = 160,
+            extractedCount = 22,
+            favoritesCount = 12,
+            onOpenDrawer = {},
+            onOpenSearch = {},
+            onOpenInstalled = {},
+            onOpenSystem = {},
+            onOpenExtracted = {},
+            onOpenFavorites = {},
+            onBackupClick = {}
+        )
+    }
+}
+
+@Preview(name = "4. Foldable Device", device = Devices.FOLDABLE, showBackground = true)
+@Composable
+private fun PreviewHomeDashboardFoldable() {
+    ApkExtractorTheme(darkTheme = true) {
+        HomeDashboardScreen(
+            installedCount = 94,
+            systemCount = 150,
+            extractedCount = 18,
+            favoritesCount = 9,
+            onOpenDrawer = {},
+            onOpenSearch = {},
+            onOpenInstalled = {},
+            onOpenSystem = {},
+            onOpenExtracted = {},
+            onOpenFavorites = {},
+            onBackupClick = {}
+        )
+    }
+}
+
+@Preview(name = "5. Android TV 1080p", device = Devices.TV_1080p, showBackground = true)
+@Composable
+private fun PreviewHomeDashboardTv() {
+    ApkExtractorTheme(darkTheme = true) {
+        HomeDashboardScreen(
+            installedCount = 35,
+            systemCount = 88,
+            extractedCount = 6,
+            favoritesCount = 4,
+            onOpenDrawer = {},
+            onOpenSearch = {},
+            onOpenInstalled = {},
+            onOpenSystem = {},
+            onOpenExtracted = {},
+            onOpenFavorites = {},
+            onBackupClick = {}
+        )
     }
 }

@@ -11,25 +11,12 @@ package com.app.apkextractor.ui.screens
 
 import android.content.Context
 import android.content.Intent
-import android.content.pm.ApplicationInfo
-import android.content.pm.PackageInfo
 import android.net.Uri
-import android.os.Build
-import android.os.Environment
-import android.os.StatFs
 import android.provider.DocumentsContract
-import android.text.format.Formatter
 import android.widget.Toast
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -40,35 +27,21 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.tooling.preview.Devices
+import androidx.compose.ui.tooling.preview.Preview
 import com.app.apkextractor.data.ExtractedFileUi
 import com.app.apkextractor.ui.components.ApkAlertDialog
 import com.app.apkextractor.ui.components.AppIconBadge
 import com.app.apkextractor.ui.components.AppIconImage
-import com.app.apkextractor.ui.components.EmptyState
-import com.app.apkextractor.ui.components.StorageWarningBanner
 import com.app.apkextractor.ui.theme.ApkColors
-import androidx.activity.compose.BackHandler
-import java.util.Locale
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
+import com.app.apkextractor.ui.theme.ApkExtractorTheme
+import com.app.apkextractor.ui.theme.scaledDp
+import com.app.apkextractor.ui.theme.scaledSp
+
 // ────────────────────────────────────────────────────────────────
 // 7. EXTRACTION PROGRESS
 // ────────────────────────────────────────────────────────────────
@@ -98,7 +71,7 @@ fun ExtractionProgressScreen(
             confirmLabel = "Stop",
             onConfirm = {
                 showCancelDialog = false
-                onCancel() // Actually cancel it now
+                onCancel()
             },
             onDismiss = { showCancelDialog = false }
         )
@@ -109,15 +82,14 @@ fun ExtractionProgressScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .navigationBarsPadding()
-            .padding(24.dp),
+            .padding(24.scaledDp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            // Hook top back arrow to the dialog
             IconButton(onClick = { showCancelDialog = true }) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
             }
-            Text("Extracting APK", fontWeight = FontWeight.Bold, fontSize = 17.sp,color = MaterialTheme.colorScheme.onSurface)
+            Text("Extracting APK", fontWeight = FontWeight.Bold, fontSize = 17.scaledSp, color = MaterialTheme.colorScheme.onSurface)
         }
 
         Spacer(Modifier.weight(1f))
@@ -128,49 +100,47 @@ fun ExtractionProgressScreen(
                 packageName = packageName,
                 fallbackLetter = appName.take(1),
                 fallbackColor = iconBg,
-                size = 72.dp
+                size = 72.scaledDp
             )
         } else {
-            AppIconBadge(appName.take(1), iconBg, size = 72.dp)
+            AppIconBadge(appName.take(1), iconBg, size = 72.scaledDp)
         }
 
-        Spacer(Modifier.height(16.dp))
-        Text(appName, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurface)
-        Text(versionName, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(16.scaledDp))
+        Text(appName, fontWeight = FontWeight.Bold, fontSize = 18.scaledSp, color = MaterialTheme.colorScheme.onSurface)
+        Text(versionName, fontSize = 12.scaledSp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
-        Spacer(Modifier.height(36.dp))
+        Spacer(Modifier.height(36.scaledDp))
 
-        Box(modifier = Modifier.size(150.dp), contentAlignment = Alignment.Center) {
+        Box(modifier = Modifier.size(150.scaledDp), contentAlignment = Alignment.Center) {
             CircularProgressIndicator(
                 progress = { progressPercent / 100f },
                 modifier = Modifier.fillMaxSize(),
-                strokeWidth = 10.dp,
+                strokeWidth = 10.scaledDp,
                 color = ApkColors.AccentBlue,
                 trackColor = MaterialTheme.colorScheme.surfaceVariant
             )
-            Text("$progressPercent%", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+            Text("$progressPercent%", fontSize = 28.scaledSp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
         }
 
-        Spacer(Modifier.height(24.dp))
-        Text("Extracting...", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
-        Text("Please wait while we extract the APK file.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(24.scaledDp))
+        Text("Extracting...", fontWeight = FontWeight.SemiBold, fontSize = 14.scaledSp, color = MaterialTheme.colorScheme.onSurface)
+        Text("Please wait while we extract the APK file.", fontSize = 12.scaledSp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
         Spacer(Modifier.weight(1f))
 
-        // Hook bottom cancel button to the dialog
         OutlinedButton(
             onClick = { showCancelDialog = true },
-            modifier = Modifier.fillMaxWidth().height(50.dp),
-            shape = RoundedCornerShape(16.dp)
+            modifier = Modifier.fillMaxWidth().height(50.scaledDp),
+            shape = RoundedCornerShape(16.scaledDp)
         ) { Text("Cancel") }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(16.scaledDp))
     }
 }
 
 // ────────────────────────────────────────────────────────────────
 // 8. SUCCESS SCREEN
 // ────────────────────────────────────────────────────────────────
-// In ExtractionScreens.kt
 
 /**
  * Universal Share Helper for newly extracted files
@@ -202,10 +172,10 @@ fun shareExtractedFile(context: Context, fileUi: ExtractedFileUi, fileUri: Uri? 
 fun ExtractionSuccessScreen(
     extractedFile: ExtractedFileUi,
     savedPath: String,
-    folderUri: String? = null, // <--- Add the actual URI string here
-    onOpenFolder: () -> Unit,
-    onShare: () -> Unit,
-    onDone: () -> Unit,
+    folderUri: String? = null,
+    onOpenFolder: () -> Unit = {},
+    onShare: () -> Unit = {},
+    onDone: () -> Unit = {},
     packageName: String? = null
 ) {
     val context = LocalContext.current
@@ -215,13 +185,13 @@ fun ExtractionSuccessScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .navigationBarsPadding()
-            .padding(24.dp),
+            .padding(24.scaledDp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Spacer(Modifier.height(48.dp))
+        Spacer(Modifier.height(48.scaledDp))
         Box(
             modifier = Modifier
-                .size(84.dp)
+                .size(84.scaledDp)
                 .clip(CircleShape)
                 .background(ApkColors.Success.copy(alpha = 0.15f)),
             contentAlignment = Alignment.Center
@@ -230,78 +200,78 @@ fun ExtractionSuccessScreen(
                 Icons.Filled.Check,
                 contentDescription = null,
                 tint = ApkColors.Success,
-                modifier = Modifier.size(40.dp)
+                modifier = Modifier.size(40.scaledDp)
             )
         }
 
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(24.scaledDp))
         Text(
             "APK Extracted\nSuccessfully!",
             fontWeight = FontWeight.Bold,
-            fontSize = 20.sp,
+            fontSize = 20.scaledSp,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurface
         )
 
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(28.scaledDp))
 
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
+                .clip(RoundedCornerShape(18.scaledDp))
                 .background(MaterialTheme.colorScheme.surface)
-                .padding(16.dp),
+                .padding(16.scaledDp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             AppIconImage(
                 packageName = extractedFile.packageName,
                 fallbackLetter = extractedFile.iconLetter,
                 fallbackColor = extractedFile.iconBg1,
-                size = 48.dp
+                size = 48.scaledDp
             )
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(12.scaledDp))
             Column {
                 Text(
                     extractedFile.appName,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 14.sp,
+                    fontSize = 14.scaledSp,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
                     extractedFile.sizeLabel,
-                    fontSize = 12.sp,
+                    fontSize = 12.scaledSp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(12.scaledDp))
 
         // ── Saved to Row with View Icon Button ──
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
+                .clip(RoundedCornerShape(14.scaledDp))
                 .background(MaterialTheme.colorScheme.surfaceVariant)
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .padding(horizontal = 14.scaledDp, vertical = 10.scaledDp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
                 Icons.Filled.Folder,
                 contentDescription = null,
                 tint = ApkColors.Warning,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(20.scaledDp)
             )
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(10.scaledDp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     "Saved to:",
-                    fontSize = 11.sp,
+                    fontSize = 11.scaledSp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
                     savedPath,
-                    fontSize = 12.sp,
+                    fontSize = 12.scaledSp,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -309,52 +279,51 @@ fun ExtractionSuccessScreen(
             }
             IconButton(
                 onClick = { openFolderInFileManager(context, folderUri ?: savedPath) },
-                modifier = Modifier.size(36.dp)
+                modifier = Modifier.size(36.scaledDp)
             ) {
                 Icon(
                     imageVector = Icons.Filled.Visibility,
                     contentDescription = "View in File Manager",
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(20.scaledDp)
                 )
             }
         }
 
         Spacer(Modifier.weight(1f))
 
-        // Renamed button from "Open Folder" to "Extracted Files"
         Button(
             onClick = onOpenFolder,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(52.dp),
-            shape = RoundedCornerShape(16.dp),
+                .height(52.scaledDp),
+            shape = RoundedCornerShape(16.scaledDp),
             colors = ButtonDefaults.buttonColors(containerColor = ApkColors.AccentBlue)
         ) {
-            Icon(Icons.Filled.FolderZip, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
+            Icon(Icons.Filled.FolderZip, contentDescription = null, modifier = Modifier.size(18.scaledDp))
+            Spacer(Modifier.width(8.scaledDp))
             Text("Extracted Files", fontWeight = FontWeight.SemiBold)
         }
 
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(10.scaledDp))
 
         OutlinedButton(
             onClick = onShare,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(52.dp),
-            shape = RoundedCornerShape(16.dp)
+                .height(52.scaledDp),
+            shape = RoundedCornerShape(16.scaledDp)
         ) {
-            Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
+            Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(18.scaledDp))
+            Spacer(Modifier.width(8.scaledDp))
             Text("Share APK")
         }
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(14.scaledDp))
         TextButton(onClick = onDone) {
             Text("Done", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(10.scaledDp))
     }
 }
 
@@ -370,9 +339,7 @@ fun openFolderInFileManager(context: Context, folderUriString: String?) {
     try {
         val rawUri = Uri.parse(folderUriString)
 
-        // 1. If it's a Storage Access Framework (SAF) Document Tree URI:
         val folderIntent = if (rawUri.scheme == "content") {
-            // Build direct document URI from the tree URI so file manager opens directly inside it
             val docUri = if (DocumentsContract.isDocumentUri(context, rawUri)) {
                 rawUri
             } else {
@@ -389,7 +356,6 @@ fun openFolderInFileManager(context: Context, folderUriString: String?) {
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PREFIX_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
             }
         } else {
-            // 2. If it's a standard File Path (file:// or raw absolute path):
             val cleanPath = if (folderUriString.startsWith("file://")) folderUriString.removePrefix("file://") else folderUriString
             val file = java.io.File(cleanPath)
 
@@ -407,7 +373,6 @@ fun openFolderInFileManager(context: Context, folderUriString: String?) {
 
         context.startActivity(Intent.createChooser(folderIntent, "Open Extracted Folder"))
     } catch (e: Exception) {
-        // Fallback for file managers that only accept generic document/folder intents
         try {
             val fallbackIntent = Intent(Intent.ACTION_VIEW).apply {
                 val uri = Uri.parse(folderUriString)
@@ -420,48 +385,47 @@ fun openFolderInFileManager(context: Context, folderUriString: String?) {
         }
     }
 }
+
 @Composable
 fun ExtractionFailedScreen(
     appName: String,
     reason: String,
-    onRetry: () -> Unit,
-    onCancel: () -> Unit
+    onRetry: () -> Unit = {},
+    onCancel: () -> Unit = {}
 ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .navigationBarsPadding()
-            .padding(24.dp),
+            .padding(24.scaledDp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
         Box(
-            modifier = Modifier.size(84.dp).clip(CircleShape).background(ApkColors.Danger.copy(alpha = 0.15f)),
+            modifier = Modifier.size(84.scaledDp).clip(CircleShape).background(ApkColors.Danger.copy(alpha = 0.15f)),
             contentAlignment = Alignment.Center
-        ) { Icon(Icons.Filled.ErrorOutline, contentDescription = null, tint = ApkColors.Danger, modifier = Modifier.size(40.dp)) }
+        ) { Icon(Icons.Filled.ErrorOutline, contentDescription = null, tint = ApkColors.Danger, modifier = Modifier.size(40.scaledDp)) }
 
-        Spacer(Modifier.height(24.dp))
-        Text("Extraction Failed", fontWeight = FontWeight.Bold, fontSize = 19.sp, color = MaterialTheme.colorScheme.onSurface)
-        Spacer(Modifier.height(8.dp))
-        Text("Couldn't extract $appName.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-        Text(reason, fontSize = 12.sp, color = ApkColors.Danger, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Spacer(Modifier.height(24.scaledDp))
+        Text("Extraction Failed", fontWeight = FontWeight.Bold, fontSize = 19.scaledSp, color = MaterialTheme.colorScheme.onSurface)
+        Spacer(Modifier.height(8.scaledDp))
+        Text("Couldn't extract $appName.", fontSize = 13.scaledSp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Text(reason, fontSize = 12.scaledSp, color = ApkColors.Danger, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
 
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(28.scaledDp))
 
         Button(
             onClick = onRetry,
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth().height(52.scaledDp),
+            shape = RoundedCornerShape(16.scaledDp),
             colors = ButtonDefaults.buttonColors(containerColor = ApkColors.AccentBlue)
         ) { Text("Try Again", fontWeight = FontWeight.SemiBold) }
 
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(10.scaledDp))
         TextButton(onClick = onCancel) { Text("Cancel", color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
-
-
 
 @Composable
 private fun ExtractedFileRow(
@@ -472,14 +436,14 @@ private fun ExtractedFileRow(
 ) {
     var showMenu by remember { mutableStateOf(false) }
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.scaledDp, vertical = 10.scaledDp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         AppIconBadge(file.iconLetter, file.iconBg1, file.iconBg2)
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(14.scaledDp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(file.fileName, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
-            Text("${file.sizeLabel} • ${file.dateLabel}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(file.fileName, fontWeight = FontWeight.SemiBold, fontSize = 13.scaledSp, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+            Text("${file.sizeLabel} • ${file.dateLabel}", fontSize = 11.scaledSp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Box {
             IconButton(onClick = { showMenu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "Options") }
@@ -489,5 +453,115 @@ private fun ExtractedFileRow(
                 DropdownMenuItem(text = { Text("Delete") }, leadingIcon = { Icon(Icons.Filled.Delete, null, tint = ApkColors.Danger) }, onClick = { showMenu = false; onDelete() })
             }
         }
+    }
+}
+
+// ============================================================================
+// DUMMY DATA & PREVIEWS (EASY TO REMOVE IN THE FUTURE)
+// Everything below this line can be deleted without breaking the screens.
+// ============================================================================
+
+private val PreviewDummySuccessFile = ExtractedFileUi(
+    fileName = "WhatsApp_v2.24.12.7.apk",
+    appName = "WhatsApp Messenger",
+    sizeLabel = "42.8 MB",
+    dateLabel = "14 Oct 2026",
+    iconBg1 = Color(0xFF25D366),
+    iconBg2 = null,
+    iconLetter = "W",
+    packageName = "com.whatsapp",
+    versionName = "2.24.12.7",
+    versionCode = "2412070",
+    minSdk = "21",
+    targetSdk = "34",
+    isSplit = false,
+    isPlayStore = true
+)
+
+// ── 1. Progress Screen Previews ───────────────────────────────
+@Preview(name = "1. Progress - Phone Dark", device = Devices.PHONE, showBackground = true)
+@Composable
+private fun PreviewExtractionProgressPhoneDark() {
+    ApkExtractorTheme(darkTheme = true) {
+        ExtractionProgressScreen(
+            appName = "Spotify",
+            versionName = "v8.9.74",
+            progressPercent = 64,
+            iconBg = Color(0xFF1DB954),
+            packageName = "com.spotify.music",
+            onCancel = {}
+        )
+    }
+}
+
+@Preview(name = "2. Progress - Tablet", device = Devices.TABLET, showBackground = true)
+@Composable
+private fun PreviewExtractionProgressTablet() {
+    ApkExtractorTheme(darkTheme = true) {
+        ExtractionProgressScreen(
+            appName = "Spotify",
+            versionName = "v8.9.74",
+            progressPercent = 64,
+            iconBg = Color(0xFF1DB954),
+            packageName = "com.spotify.music",
+            onCancel = {}
+        )
+    }
+}
+
+// ── 2. Success Screen Previews ────────────────────────────────
+@Preview(name = "3. Success - Phone Dark", device = Devices.PHONE, showBackground = true)
+@Composable
+private fun PreviewExtractionSuccessPhoneDark() {
+    ApkExtractorTheme(darkTheme = true) {
+        ExtractionSuccessScreen(
+            extractedFile = PreviewDummySuccessFile,
+            savedPath = "/storage/emulated/0/Download/ApkExtractor",
+            onOpenFolder = {},
+            onShare = {},
+            onDone = {}
+        )
+    }
+}
+
+@Preview(name = "4. Success - Tablet", device = Devices.TABLET, showBackground = true)
+@Composable
+private fun PreviewExtractionSuccessTablet() {
+    ApkExtractorTheme(darkTheme = true) {
+        ExtractionSuccessScreen(
+            extractedFile = PreviewDummySuccessFile,
+            savedPath = "/storage/emulated/0/Download/ApkExtractor",
+            onOpenFolder = {},
+            onShare = {},
+            onDone = {}
+        )
+    }
+}
+
+@Preview(name = "5. Success - Android TV", device = Devices.TV_1080p, showBackground = true)
+@Composable
+private fun PreviewExtractionSuccessTv() {
+    ApkExtractorTheme(darkTheme = true) {
+        ExtractionSuccessScreen(
+            extractedFile = PreviewDummySuccessFile,
+            savedPath = "/storage/emulated/0/Download/ApkExtractor",
+            onOpenFolder = {},
+            onShare = {},
+            onDone = {}
+        )
+    }
+}
+
+// ── 3. Failed Screen Preview ──────────────────────────────────
+@Preview(name = "6. Failed - Phone Dark", device = Devices.PHONE, showBackground = true)
+@Composable
+private fun PreviewExtractionFailedPhoneDark() {
+    ApkExtractorTheme(darkTheme = true) {
+        ExtractionFailedScreen(
+            appName = "Telegram",
+            reason = "Permission denied or insufficient storage space.",
+            onRetry = {},
+            onCancel = {}
+        )
     }
 }

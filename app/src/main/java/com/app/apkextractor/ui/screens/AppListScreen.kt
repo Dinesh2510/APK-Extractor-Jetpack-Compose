@@ -94,18 +94,22 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.tooling.preview.Devices
+import androidx.compose.ui.tooling.preview.Preview
 import com.app.apkextractor.data.AppFilterTab
 import com.app.apkextractor.data.InstalledAppUi
 import com.app.apkextractor.data.SortOption
 import com.app.apkextractor.ui.components.AppIconImage
 import com.app.apkextractor.ui.components.EmptyState
 import com.app.apkextractor.ui.theme.ApkColors
+import com.app.apkextractor.ui.theme.ApkExtractorTheme
+import com.app.apkextractor.ui.theme.scaledDp
+import com.app.apkextractor.ui.theme.scaledSp
 import com.app.apkextractor.utils.AppHaptic
 import com.app.apkextractor.utils.rememberHapticController
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.PersistentSet
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.collections.immutable.toPersistentSet
@@ -211,7 +215,7 @@ fun InstalledAppsScreen(
                                 placeholder = { Text("Search apps...") },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(14.scaledDp),
                                 colors = OutlinedTextFieldDefaults.colors(
                                     focusedContainerColor = MaterialTheme.colorScheme.surface,
                                     unfocusedContainerColor = MaterialTheme.colorScheme.surface
@@ -221,7 +225,7 @@ fun InstalledAppsScreen(
                             Text(
                                 text = "${selectedPackages.size} of ${filteredApps.size} selected",
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 17.sp
+                                fontSize = 17.scaledSp
                             )
                         } else {
                             val titleText = when (filterTab) {
@@ -230,7 +234,7 @@ fun InstalledAppsScreen(
                                 AppFilterTab.SPLIT -> "Split APKs (${filteredApps.size})"
                                 AppFilterTab.ALL -> "Installed Apps (${filteredApps.size})"
                             }
-                            Text(titleText, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                            Text(titleText, fontWeight = FontWeight.Bold, fontSize = 17.scaledSp)
                         }
                     },
                     actions = {
@@ -290,9 +294,9 @@ fun InstalledAppsScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                        .padding(horizontal = 16.scaledDp, vertical = 6.scaledDp)
                         .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.scaledDp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     FilterChipItem("All", filterTab == AppFilterTab.ALL) { filterTab = AppFilterTab.ALL }
@@ -309,9 +313,9 @@ fun InstalledAppsScreen(
                 if (!multiSelectMode) {
                     Text(
                         text = "Swipe right to add  • Swipe left to remove",
-                        fontSize = 11.sp,
+                        fontSize = 11.scaledSp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                        modifier = Modifier.padding(horizontal = 16.scaledDp, vertical = 4.scaledDp)
                     )
                 }
             }
@@ -325,13 +329,13 @@ fun InstalledAppsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .navigationBarsPadding()
-                        .padding(16.dp)
-                        .height(52.dp),
-                    shape = RoundedCornerShape(16.dp),
+                        .padding(16.scaledDp)
+                        .height(52.scaledDp),
+                    shape = RoundedCornerShape(16.scaledDp),
                     colors = ButtonDefaults.buttonColors(containerColor = ApkColors.AccentBlue)
                 ) {
-                    Icon(Icons.Filled.Archive, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
+                    Icon(Icons.Filled.Archive, contentDescription = null, modifier = Modifier.size(18.scaledDp))
+                    Spacer(Modifier.width(8.scaledDp))
                     Text("Extract (${selectedPackages.size})", fontWeight = FontWeight.SemiBold)
                 }
             }
@@ -396,7 +400,7 @@ fun InstalledAppsScreen(
                     )
                 }
                 item(key = "bottom_spacer", contentType = "spacer") {
-                    Spacer(Modifier.height(80.dp))
+                    Spacer(Modifier.height(80.scaledDp))
                 }
             }
         }
@@ -404,12 +408,12 @@ fun InstalledAppsScreen(
 
     if (showSortSheet) {
         ModalBottomSheet(onDismissRequest = { showSortSheet = false }) {
-            Column(modifier = Modifier.padding(16.dp)) {
+            Column(modifier = Modifier.padding(16.scaledDp)) {
                 Text(
                     text = "Sort Apps By",
                     fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp,
-                    modifier = Modifier.padding(bottom = 12.dp)
+                    fontSize = 16.scaledSp,
+                    modifier = Modifier.padding(bottom = 12.scaledDp)
                 )
                 SortOption.entries.forEach { option ->
                     Row(
@@ -419,7 +423,7 @@ fun InstalledAppsScreen(
                                 onSortOptionChange(option)
                                 showSortSheet = false
                             }
-                            .padding(vertical = 12.dp),
+                            .padding(vertical = 12.scaledDp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         RadioButton(
@@ -429,11 +433,11 @@ fun InstalledAppsScreen(
                                 showSortSheet = false
                             }
                         )
-                        Spacer(Modifier.width(8.dp))
-                        Text(option.label, fontSize = 14.sp)
+                        Spacer(Modifier.width(8.scaledDp))
+                        Text(option.label, fontSize = 14.scaledSp)
                     }
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(12.scaledDp))
             }
         }
     }
@@ -444,45 +448,45 @@ private fun SplitInfoNote(onDismiss: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .padding(horizontal = 16.scaledDp, vertical = 6.scaledDp)
+            .clip(RoundedCornerShape(12.scaledDp))
             .background(SplitBadgeColor.copy(alpha = 0.08f))
-            .padding(12.dp)
+            .padding(12.scaledDp)
     ) {
         Row(
             verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.scaledDp)
         ) {
             Icon(
                 imageVector = Icons.Default.Info,
                 contentDescription = "Split info",
                 tint = SplitBadgeColor,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(20.scaledDp)
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "What does 'SPLIT' mean?",
                     fontWeight = FontWeight.Bold,
-                    fontSize = 12.sp,
+                    fontSize = 12.scaledSp,
                     color = SplitBadgeColor
                 )
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(2.scaledDp))
                 Text(
                     text = "Split APKs (Android App Bundles) are broken into base and configuration APKs (ABI, density, language). To install or share these apps on another device, all split pieces must be packaged together (.apks / .xapk / .zip).",
-                    fontSize = 11.sp,
-                    lineHeight = 15.sp,
+                    fontSize = 11.scaledSp,
+                    lineHeight = 15.scaledSp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             IconButton(
                 onClick = onDismiss,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(20.scaledDp)
             ) {
                 Icon(
                     imageVector = Icons.Filled.Close,
                     contentDescription = "Dismiss",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(16.dp)
+                    modifier = Modifier.size(16.scaledDp)
                 )
             }
         }
@@ -494,7 +498,7 @@ private fun FilterChipItem(label: String, selected: Boolean, onClick: () -> Unit
     FilterChip(
         selected = selected,
         onClick = onClick,
-        label = { Text(label, fontSize = 12.sp) },
+        label = { Text(label, fontSize = 12.scaledSp) },
         colors = FilterChipDefaults.filterChipColors(
             selectedContainerColor = ApkColors.AccentBlue,
             selectedLabelColor = Color.White
@@ -553,8 +557,8 @@ private fun SwipeableAppRow(
         enableDismissFromEndToStart = true,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 2.dp)
-            .clip(RoundedCornerShape(16.dp)),
+            .padding(horizontal = 12.scaledDp, vertical = 2.scaledDp)
+            .clip(RoundedCornerShape(16.scaledDp)),
         backgroundContent = {
             SwipeActionBackground(
                 direction = dismissState.dismissDirection,
@@ -610,13 +614,13 @@ private fun SwipeActionBackground(
         modifier = Modifier
             .fillMaxSize()
             .background(animatedBgColor)
-            .padding(horizontal = 24.dp),
+            .padding(horizontal = 24.scaledDp),
         contentAlignment = alignment
     ) {
         if ((isAdd && !isFavorite) || (!isAdd && isFavorite)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.scaledDp),
                 modifier = Modifier.scale(iconScale)
             ) {
                 val icon = if (isAdd) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder
@@ -624,16 +628,16 @@ private fun SwipeActionBackground(
                 val text = if (isAdd) "Add Favorite" else "Remove"
 
                 if (!isAdd) {
-                    Text(text, color = contentColor, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text(text, color = contentColor, fontWeight = FontWeight.Bold, fontSize = 12.scaledSp)
                 }
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
                     tint = contentColor,
-                    modifier = Modifier.size(22.dp)
+                    modifier = Modifier.size(22.scaledDp)
                 )
                 if (isAdd) {
-                    Text(text, color = contentColor, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text(text, color = contentColor, fontWeight = FontWeight.Bold, fontSize = 12.scaledSp)
                 }
             }
         }
@@ -657,30 +661,31 @@ private fun AppRow(
                 onClick = onClick,
                 onLongClick = onLongPress
             )
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 14.scaledDp, vertical = 12.scaledDp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         AppIconImage(
             packageName = app.packageName,
             fallbackLetter = app.iconLetter,
-            fallbackColor = app.iconBg1
+            fallbackColor = app.iconBg1,
+            size = 48.scaledDp
         )
 
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(14.scaledDp))
 
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = app.appName,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 14.sp,
+                fontSize = 14.scaledSp,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(2.scaledDp))
             Text(
                 text = "${app.versionName} • ${app.sizeLabel}",
-                fontSize = 12.sp,
+                fontSize = 12.scaledSp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -689,7 +694,7 @@ private fun AppRow(
 
         // Split indicator at the end of the item across all tabs
         if (app.isSplit) {
-            SplitBadgeIndicator(modifier = Modifier.padding(horizontal = 6.dp))
+            SplitBadgeIndicator(modifier = Modifier.padding(horizontal = 6.scaledDp))
         }
 
         // Favorite Heart Icon
@@ -700,15 +705,15 @@ private fun AppRow(
         ) {
             Box(
                 modifier = Modifier
-                    .padding(start = 6.dp)
-                    .size(32.dp),
+                    .padding(start = 6.scaledDp)
+                    .size(32.scaledDp),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Filled.Favorite,
                     contentDescription = "Favorite",
                     tint = ApkColors.FavoriteRed,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(18.scaledDp)
                 )
             }
         }
@@ -718,7 +723,7 @@ private fun AppRow(
             Checkbox(
                 checked = isSelected,
                 onCheckedChange = { onClick() },
-                modifier = Modifier.padding(start = 8.dp)
+                modifier = Modifier.padding(start = 8.scaledDp)
             )
         }
     }
@@ -728,16 +733,168 @@ private fun AppRow(
 private fun SplitBadgeIndicator(modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(6.dp))
+            .clip(RoundedCornerShape(6.scaledDp))
             .background(Color(0xFF8E24AA).copy(alpha = 0.12f))
-            .padding(horizontal = 7.dp, vertical = 3.dp)
+            .padding(horizontal = 7.scaledDp, vertical = 3.scaledDp)
     ) {
         Text(
             text = "Split",
-            fontSize = 10.sp,
+            fontSize = 10.scaledSp,
             fontWeight = FontWeight.Bold,
             color = Color(0xFF8E24AA),
-            letterSpacing = 0.5.sp
+            letterSpacing = 0.5.scaledSp
+        )
+    }
+}
+
+// ============================================================================
+// DUMMY DATA & PREVIEWS (EASY TO REMOVE IN THE FUTURE)
+// Everything below this line can be deleted without breaking the screen.
+// ============================================================================
+
+private val PreviewDummyApps = persistentListOf(
+    InstalledAppUi(
+        packageName = "com.whatsapp",
+        appName = "WhatsApp Messenger",
+        versionName = "v2.24.12.7",
+        sizeLabel = "42.8 MB",
+        sizeBytes = 44879052L,
+        isSystemApp = false,
+        isFavorite = true,
+        isSplit = false,
+        iconBg1 = Color(0xFF25D366),
+        iconLetter = "W"
+    ),
+    InstalledAppUi(
+        packageName = "com.spotify.music",
+        appName = "Spotify: Music and Podcasts",
+        versionName = "v8.9.74",
+        sizeLabel = "58.5 MB",
+        sizeBytes = 61341696L,
+        isSystemApp = false,
+        isFavorite = false,
+        isSplit = true,
+        iconBg1 = Color(0xFF1DB954),
+        iconLetter = "S"
+    ),
+    InstalledAppUi(
+        packageName = "com.google.android.youtube",
+        appName = "YouTube",
+        versionName = "v19.34.42",
+        sizeLabel = "132.4 MB",
+        sizeBytes = 138831462L,
+        isSystemApp = true,
+        isFavorite = true,
+        isSplit = true,
+        iconBg1 = Color(0xFFFF0000),
+        iconLetter = "Y"
+    ),
+    InstalledAppUi(
+        packageName = "org.telegram.messenger",
+        appName = "Telegram",
+        versionName = "v10.14.5",
+        sizeLabel = "72.1 MB",
+        sizeBytes = 75602944L,
+        isSystemApp = false,
+        isFavorite = false,
+        isSplit = false,
+        iconBg1 = Color(0xFF29A9EB),
+        iconLetter = "T"
+    ),
+    InstalledAppUi(
+        packageName = "com.android.settings",
+        appName = "Settings",
+        versionName = "v14.0",
+        sizeLabel = "18.3 MB",
+        sizeBytes = 19188940L,
+        isSystemApp = true,
+        isFavorite = false,
+        isSplit = false,
+        iconBg1 = Color(0xFF607D8B),
+        iconLetter = "S"
+    )
+)
+
+// ── 1. Phone Previews ─────────────────────────────────────────
+@Preview(name = "1. Phone - Dark Theme", device = Devices.PHONE, showBackground = true)
+@Composable
+private fun PreviewInstalledAppsPhoneDark() {
+    ApkExtractorTheme(darkTheme = true) {
+        InstalledAppsScreen(
+            apps = PreviewDummyApps,
+            sortOption = SortOption.NAME_ASC,
+            onSortOptionChange = {},
+            onBack = {},
+            onAppClick = {},
+            onExtract = {},
+            onToggleFavorite = {}
+        )
+    }
+}
+
+@Preview(name = "2. Phone - Light Theme", device = Devices.PHONE, showBackground = true)
+@Composable
+private fun PreviewInstalledAppsPhoneLight() {
+    ApkExtractorTheme(darkTheme = false) {
+        InstalledAppsScreen(
+            apps = PreviewDummyApps,
+            sortOption = SortOption.NAME_ASC,
+            onSortOptionChange = {},
+            onBack = {},
+            onAppClick = {},
+            onExtract = {},
+            onToggleFavorite = {}
+        )
+    }
+}
+
+// ── 2. Tablet Preview ─────────────────────────────────────────
+@Preview(name = "3. Tablet 10-inch - Dark", device = Devices.TABLET, showBackground = true)
+@Composable
+private fun PreviewInstalledAppsTabletDark() {
+    ApkExtractorTheme(darkTheme = true) {
+        InstalledAppsScreen(
+            apps = PreviewDummyApps,
+            sortOption = SortOption.NAME_ASC,
+            onSortOptionChange = {},
+            onBack = {},
+            onAppClick = {},
+            onExtract = {},
+            onToggleFavorite = {}
+        )
+    }
+}
+
+// ── 3. Android TV Preview ─────────────────────────────────────
+@Preview(name = "4. Android TV 1080p - Dark", device = Devices.TV_1080p, showBackground = true)
+@Composable
+private fun PreviewInstalledAppsTvDark() {
+    ApkExtractorTheme(darkTheme = true) {
+        InstalledAppsScreen(
+            apps = PreviewDummyApps,
+            sortOption = SortOption.NAME_ASC,
+            onSortOptionChange = {},
+            onBack = {},
+            onAppClick = {},
+            onExtract = {},
+            onToggleFavorite = {}
+        )
+    }
+}
+
+// ── 4. Foldable Preview ───────────────────────────────────────
+@Preview(name = "5. Foldable Screen - Dark", device = Devices.FOLDABLE, showBackground = true)
+@Composable
+private fun PreviewInstalledAppsFoldableDark() {
+    ApkExtractorTheme(darkTheme = true) {
+        InstalledAppsScreen(
+            apps = PreviewDummyApps,
+            sortOption = SortOption.NAME_ASC,
+            onSortOptionChange = {},
+            onBack = {},
+            onAppClick = {},
+            onExtract = {},
+            onToggleFavorite = {}
         )
     }
 }

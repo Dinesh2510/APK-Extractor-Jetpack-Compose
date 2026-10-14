@@ -14,20 +14,18 @@
 package com.app.apkextractor.ui.theme
 
 import android.app.Activity
-import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.Density
 import androidx.core.view.WindowCompat
 
 // ── Brand palette, matched to the reference UI ─────────────────────────
@@ -106,18 +104,31 @@ fun ApkExtractorTheme(
         SideEffect {
             val window = (view.context as Activity).window
             window.statusBarColor = colorScheme.background.toArgb()
-            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !darkTheme
+            val controller = WindowCompat.getInsetsController(window, view)
+            controller.isAppearanceLightStatusBars = !darkTheme
+            controller.isAppearanceLightNavigationBars = !darkTheme
         }
     }
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = MaterialTheme.typography.copy(
-            headlineSmall = TextStyle(fontWeight = FontWeight.Bold, fontSize = 22.sp),
-            titleMedium = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 16.sp),
-            bodyMedium = TextStyle(fontWeight = FontWeight.Normal, fontSize = 14.sp),
-            labelSmall = TextStyle(fontWeight = FontWeight.Medium, fontSize = 11.sp)
-        ),
-        content = content
+    // 1. Use your existing scale factor
+    val scaleFactor = rememberScaleFactor()
+
+    // 2. Clamp accessibility font scale between 0.85f and 1.15f
+    val density = LocalDensity.current
+    val clampedDensity = Density(
+        density = density.density,
+        fontScale = density.fontScale.coerceIn(0.85f, 1.15f)
     )
+
+    CompositionLocalProvider(
+        LocalScaleFactor provides scaleFactor,
+        LocalDensity provides clampedDensity
+    ) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            // 3. Uses your existing Typography.scaledBy(dampedTextScale(...))
+            typography = MaterialTheme.typography.scaledBy(dampedTextScale(scaleFactor)),
+            content = content
+        )
+    }
 }

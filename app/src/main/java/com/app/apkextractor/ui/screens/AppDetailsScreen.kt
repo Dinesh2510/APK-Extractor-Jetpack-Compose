@@ -47,6 +47,8 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.tooling.preview.Devices
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.app.apkextractor.data.ExtractedFileUi
@@ -54,6 +56,9 @@ import com.app.apkextractor.data.InstalledAppUi
 import com.app.apkextractor.ui.components.ApkAlertDialog
 import com.app.apkextractor.ui.components.AppIconImage
 import com.app.apkextractor.ui.theme.ApkColors
+import com.app.apkextractor.ui.theme.ApkExtractorTheme
+import com.app.apkextractor.ui.theme.scaledDp
+import com.app.apkextractor.ui.theme.scaledSp
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -143,7 +148,7 @@ fun AppDetailsScreen(
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
-                title = { Text("App Details", fontWeight = FontWeight.Bold, fontSize = 18.sp) },
+                title = { Text("App Details", fontWeight = FontWeight.Bold, fontSize = 18.scaledSp) },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
             )
         },
@@ -152,8 +157,8 @@ fun AppDetailsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
-                    .padding(16.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    .padding(16.scaledDp),
+                horizontalArrangement = Arrangement.spacedBy(10.scaledDp)
             ) {
                 BottomActionButton(
                     icon = Icons.Filled.Save,
@@ -191,44 +196,44 @@ fun AppDetailsScreen(
                 .padding(padding)
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = 20.scaledDp)
         ) {
             // ── Header Section ──
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                AppIconImage(app.packageName, app.iconLetter, app.iconBg1, size = 64.dp)
-                Spacer(Modifier.width(16.dp))
+                AppIconImage(app.packageName, app.iconLetter, app.iconBg1, size = 64.scaledDp)
+                Spacer(Modifier.width(16.scaledDp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = app.appName,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp,
+                        fontSize = 18.scaledSp,
                         color = MaterialTheme.colorScheme.onBackground
                     )
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(4.scaledDp))
                     Text(
                         text = app.packageName,
-                        fontSize = 13.sp,
+                        fontSize = 13.scaledSp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(6.scaledDp))
 
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.scaledDp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (isSplitApp) {
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
+                                    .clip(RoundedCornerShape(6.scaledDp))
                                     .background(SplitBadgeColor.copy(alpha = 0.14f))
-                                    .padding(horizontal = 7.dp, vertical = 2.dp)
+                                    .padding(horizontal = 7.scaledDp, vertical = 2.scaledDp)
                             ) {
                                 Text(
                                     text = "SPLIT APK (${splitApks.size})",
-                                    fontSize = 10.sp,
+                                    fontSize = 10.scaledSp,
                                     fontWeight = FontWeight.Bold,
                                     color = SplitBadgeColor
                                 )
@@ -238,21 +243,21 @@ fun AppDetailsScreen(
                         if (alreadyExtracted) {
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
+                                    .clip(RoundedCornerShape(6.scaledDp))
                                     .background(ApkColors.Success.copy(alpha = 0.15f))
-                                    .padding(horizontal = 7.dp, vertical = 2.dp)
+                                    .padding(horizontal = 7.scaledDp, vertical = 2.scaledDp)
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(
                                         imageVector = Icons.Filled.Check,
                                         contentDescription = null,
                                         tint = ApkColors.Success,
-                                        modifier = Modifier.size(12.dp)
+                                        modifier = Modifier.size(12.scaledDp)
                                     )
-                                    Spacer(Modifier.width(3.dp))
+                                    Spacer(Modifier.width(3.scaledDp))
                                     Text(
                                         text = "EXTRACTED",
-                                        fontSize = 10.sp,
+                                        fontSize = 10.scaledSp,
                                         fontWeight = FontWeight.Bold,
                                         color = ApkColors.Success
                                     )
@@ -272,12 +277,12 @@ fun AppDetailsScreen(
                         imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
                         contentDescription = "Favorite",
                         tint = if (isFavorite) ApkColors.FavoriteRed else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(28.dp)
+                        modifier = Modifier.size(28.scaledDp)
                     )
                 }
             }
 
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(20.scaledDp))
 
             // ── Split APKs Expandable Accordion Card ──
             if (isSplitApp && splitApks.isNotEmpty()) {
@@ -287,16 +292,16 @@ fun AppDetailsScreen(
                 )
 
                 Card(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(16.scaledDp),
                     colors = CardDefaults.cardColors(
                         containerColor = SplitBadgeColor.copy(alpha = 0.08f)
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(RoundedCornerShape(16.scaledDp))
                         .clickable { isSplitCardExpanded = !isSplitCardExpanded }
                 ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
+                    Column(modifier = Modifier.padding(16.scaledDp)) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -304,18 +309,18 @@ fun AppDetailsScreen(
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(8.scaledDp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Filled.Layers,
                                     contentDescription = null,
                                     tint = SplitBadgeColor,
-                                    modifier = Modifier.size(20.dp)
+                                    modifier = Modifier.size(20.scaledDp)
                                 )
                                 Text(
                                     text = "Split APK Components (${splitApks.size})",
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 14.sp,
+                                    fontSize = 14.scaledSp,
                                     color = SplitBadgeColor
                                 )
                             }
@@ -333,12 +338,12 @@ fun AppDetailsScreen(
                             exit = shrinkVertically() + fadeOut()
                         ) {
                             Column(
-                                modifier = Modifier.padding(top = 12.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                modifier = Modifier.padding(top = 12.scaledDp),
+                                verticalArrangement = Arrangement.spacedBy(8.scaledDp)
                             ) {
                                 Text(
                                     text = "This app consists of multiple modular split files. All are required to install together:",
-                                    fontSize = 12.sp,
+                                    fontSize = 12.scaledSp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 HorizontalDivider(color = SplitBadgeColor.copy(alpha = 0.2f))
@@ -350,7 +355,7 @@ fun AppDetailsScreen(
                     }
                 }
 
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(16.scaledDp))
             }
 
             // ── Details Box ──
@@ -359,10 +364,10 @@ fun AppDetailsScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(16.scaledDp))
                     .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .padding(16.scaledDp),
+                verticalArrangement = Arrangement.spacedBy(10.scaledDp)
             ) {
                 DetailRow("APK size", app.sizeLabel)
                 DetailRow("Version name", app.versionName.removePrefix("v"))
@@ -419,7 +424,7 @@ fun AppDetailsScreen(
                 DetailRow("Extraction Status", if (alreadyExtracted) "Already Extracted" else "Not Extracted Yet")
             }
 
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(24.scaledDp))
 
             // ── Uninstall Button ──
             Button(
@@ -432,20 +437,20 @@ fun AppDetailsScreen(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(50.dp),
-                shape = RoundedCornerShape(12.dp),
+                    .height(50.scaledDp),
+                shape = RoundedCornerShape(12.scaledDp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = ApkColors.Danger.copy(alpha = 0.1f),
                     contentColor = ApkColors.Danger
                 ),
                 elevation = null
             ) {
-                Icon(Icons.Filled.Delete, contentDescription = "Uninstall", modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Uninstall App", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                Icon(Icons.Filled.Delete, contentDescription = "Uninstall", modifier = Modifier.size(18.scaledDp))
+                Spacer(Modifier.width(8.scaledDp))
+                Text("Uninstall App", fontWeight = FontWeight.SemiBold, fontSize = 15.scaledSp)
             }
 
-            Spacer(Modifier.height(32.dp))
+            Spacer(Modifier.height(32.scaledDp))
         }
     }
 
@@ -476,38 +481,38 @@ private fun SplitApkItemRow(index: Int, split: SplitApkInfo) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(8.scaledDp))
             .background(MaterialTheme.colorScheme.surface)
-            .padding(10.dp),
+            .padding(10.scaledDp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
-                .size(24.dp)
+                .size(24.scaledDp)
                 .clip(CircleShape)
                 .background(SplitBadgeColor.copy(alpha = 0.12f)),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 text = index.toString(),
-                fontSize = 11.sp,
+                fontSize = 11.scaledSp,
                 fontWeight = FontWeight.Bold,
                 color = SplitBadgeColor
             )
         }
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(10.scaledDp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = split.name,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 13.sp,
+                fontSize = 13.scaledSp,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = split.sizeLabel,
-                fontSize = 11.sp,
+                fontSize = 11.scaledSp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
@@ -540,7 +545,7 @@ private fun DetailRow(label: String, value: String) {
                 append(value)
             }
         },
-        fontSize = 14.sp
+        fontSize = 14.scaledSp
     )
 }
 
@@ -553,14 +558,14 @@ private fun BottomActionButton(
 ) {
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(12.scaledDp))
             .border(
-                width = 1.dp,
+                width = 1.scaledDp,
                 color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f),
-                shape = RoundedCornerShape(12.dp)
+                shape = RoundedCornerShape(12.scaledDp)
             )
             .clickable(onClick = onClick)
-            .padding(vertical = 12.dp),
+            .padding(vertical = 12.scaledDp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -568,14 +573,130 @@ private fun BottomActionButton(
             imageVector = icon,
             contentDescription = label,
             tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(18.dp)
+            modifier = Modifier.size(18.scaledDp)
         )
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(8.scaledDp))
         Text(
             text = label,
-            fontSize = 12.sp,
+            fontSize = 12.scaledSp,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onBackground
+        )
+    }
+}
+// ============================================================================
+// DUMMY DATA & PREVIEWS (EASY TO REMOVE IN THE FUTURE)
+// Everything below this line can be deleted without breaking the screen.
+// ============================================================================
+
+private fun getPreviewSplitApks(): List<SplitApkInfo> = listOf(
+    SplitApkInfo(name = "base.apk", sizeLabel = "38.4 MB", fullPath = "/data/app/base.apk"),
+    SplitApkInfo(name = "split_config.arm64_v8a.apk", sizeLabel = "12.8 MB", fullPath = "/data/app/split_config.arm64_v8a.apk"),
+    SplitApkInfo(name = "split_config.xxhdpi.apk", sizeLabel = "6.1 MB", fullPath = "/data/app/split_config.xxhdpi.apk"),
+    SplitApkInfo(name = "split_config.en.apk", sizeLabel = "1.2 MB", fullPath = "/data/app/split_config.en.apk")
+)
+
+private val PreviewDummySplitApp = InstalledAppUi(
+    packageName = "com.spotify.music",
+    appName = "Spotify: Music and Podcasts",
+    versionName = "v8.9.74",
+    sizeLabel = "58.5 MB",
+    sizeBytes = 61341696L,
+    isSystemApp = false,
+    isFavorite = true,
+    isSplit = true,
+    iconBg1 = Color(0xFF1DB954),
+    iconLetter = "S"
+)
+
+private val PreviewDummyRegularApp = InstalledAppUi(
+    packageName = "org.telegram.messenger",
+    appName = "Telegram",
+    versionName = "v10.14.5",
+    sizeLabel = "72.1 MB",
+    sizeBytes = 75602944L,
+    isSystemApp = false,
+    isFavorite = false,
+    isSplit = false,
+    iconBg1 = Color(0xFF29A9EB),
+    iconLetter = "T"
+)
+
+// ── 1. Phone Previews ─────────────────────────────────────────
+@Preview(name = "Phone - Dark", device = Devices.PHONE, showBackground = true)
+@Composable
+private fun PreviewAppDetailsPhoneDark() {
+    ApkExtractorTheme(darkTheme = true) {
+        AppDetailsScreen(
+            app = PreviewDummySplitApp,
+            onBack = {},
+            onExtract = {},
+            onOpenApp = {},
+            onToggleFavorite = {},
+            onUninstall = {}
+        )
+    }
+}
+
+@Preview(name = "Phone - Light", device = Devices.PHONE, showBackground = true)
+@Composable
+private fun PreviewAppDetailsPhoneLight() {
+    ApkExtractorTheme(darkTheme = false) {
+        AppDetailsScreen(
+            app = PreviewDummyRegularApp,
+            onBack = {},
+            onExtract = {},
+            onOpenApp = {},
+            onToggleFavorite = {},
+            onUninstall = {}
+        )
+    }
+}
+
+// ── 2. Tablet Previews ────────────────────────────────────────
+@Preview(name = "Tablet 10-inch - Dark", device = Devices.TABLET, showBackground = true)
+@Composable
+private fun PreviewAppDetailsTabletDark() {
+    ApkExtractorTheme(darkTheme = true) {
+        AppDetailsScreen(
+            app = PreviewDummySplitApp,
+            onBack = {},
+            onExtract = {},
+            onOpenApp = {},
+            onToggleFavorite = {},
+            onUninstall = {}
+        )
+    }
+}
+
+// ── 3. Android TV Preview ─────────────────────────────────────
+@Preview(name = "Android TV 1080p - Dark", device = Devices.TV_1080p, showBackground = true)
+@Composable
+private fun PreviewAppDetailsTvDark() {
+    ApkExtractorTheme(darkTheme = true) {
+        AppDetailsScreen(
+            app = PreviewDummySplitApp,
+            onBack = {},
+            onExtract = {},
+            onOpenApp = {},
+            onToggleFavorite = {},
+            onUninstall = {}
+        )
+    }
+}
+
+// ── 4. Foldable Preview ───────────────────────────────────────
+@Preview(name = "Foldable Screen - Dark", device = Devices.FOLDABLE, showBackground = true)
+@Composable
+private fun PreviewAppDetailsFoldableDark() {
+    ApkExtractorTheme(darkTheme = true) {
+        AppDetailsScreen(
+            app = PreviewDummyRegularApp,
+            onBack = {},
+            onExtract = {},
+            onOpenApp = {},
+            onToggleFavorite = {},
+            onUninstall = {}
         )
     }
 }

@@ -75,16 +75,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.tooling.preview.Devices
+import androidx.compose.ui.tooling.preview.Preview
 import com.app.apkextractor.data.InstalledAppUi
 import com.app.apkextractor.ui.components.ApkAlertDialog
 import com.app.apkextractor.ui.components.AppIconImage
 import com.app.apkextractor.ui.components.EmptyState
 import com.app.apkextractor.ui.theme.ApkColors
+import com.app.apkextractor.ui.theme.ApkExtractorTheme
+import com.app.apkextractor.ui.theme.scaledDp
+import com.app.apkextractor.ui.theme.scaledSp
 import com.app.apkextractor.utils.AppHaptic
 import com.app.apkextractor.utils.rememberHapticController
-import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.launch
 
 private val RemoveRed = Color(0xFFE53935)
@@ -96,9 +98,9 @@ private val RemoveRed = Color(0xFFE53935)
 @Composable
 fun FavoritesScreen(
     favorites: List<InstalledAppUi>,
-    onBack: () -> Unit,
-    onAppClick: (InstalledAppUi) -> Unit,
-    onUnfavorite: (InstalledAppUi) -> Unit,
+    onBack: () -> Unit = {},
+    onAppClick: (InstalledAppUi) -> Unit = {},
+    onUnfavorite: (InstalledAppUi) -> Unit = {},
     onUndo: (InstalledAppUi) -> Unit = onUnfavorite
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -118,7 +120,7 @@ fun FavoritesScreen(
                         Text(
                             text = "Favorites (${favorites.size})",
                             fontWeight = FontWeight.Bold,
-                            fontSize = 18.sp
+                            fontSize = 18.scaledSp
                         )
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
@@ -128,9 +130,9 @@ fun FavoritesScreen(
                 if (favorites.isNotEmpty()) {
                     Text(
                         text = "Swipe left or tap heart to remove from Favorites",
-                        fontSize = 11.sp,
+                        fontSize = 11.scaledSp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
+                        modifier = Modifier.padding(horizontal = 16.scaledDp, vertical = 2.scaledDp)
                     )
                 }
             }
@@ -155,7 +157,6 @@ fun FavoritesScreen(
                         onRemove = {
                             onUnfavorite(app)
                             scope.launch {
-                                // Don't let snackbars pile up on fast swipes
                                 snackbarHostState.currentSnackbarData?.dismiss()
                                 val result = snackbarHostState.showSnackbar(
                                     message = "Removed ${app.appName} from Favorites",
@@ -170,7 +171,7 @@ fun FavoritesScreen(
                         }
                     )
                 }
-                item(key = "fav_spacer") { Spacer(Modifier.height(40.dp)) }
+                item(key = "fav_spacer") { Spacer(Modifier.height(40.scaledDp)) }
             }
         }
     }
@@ -187,7 +188,6 @@ private fun SwipeToRemoveFavoriteRow(
     val haptics = rememberHapticController()
     val currentOnRemove by rememberUpdatedState(onRemove)
 
-    // Guard: remove can only ever run once for this row
     var removed by remember { mutableStateOf(false) }
     val removeOnce = {
         if (!removed) {
@@ -196,12 +196,10 @@ private fun SwipeToRemoveFavoriteRow(
         }
     }
 
-    // Default confirm behaviour (always allow). No side effects in here.
     val dismissState = rememberSwipeToDismissBoxState(
         positionalThreshold = { totalDistance -> totalDistance * 0.38f }
     )
 
-    // Runs once when the swipe has fully settled at the dismissed position
     LaunchedEffect(dismissState.currentValue) {
         if (dismissState.currentValue == SwipeToDismissBoxValue.EndToStart) {
             haptics.trigger(AppHaptic.GestureEnd)
@@ -215,34 +213,33 @@ private fun SwipeToRemoveFavoriteRow(
         enableDismissFromEndToStart = true,
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 3.dp)
-            .clip(RoundedCornerShape(16.dp)),
+            .padding(horizontal = 12.scaledDp, vertical = 3.scaledDp)
+            .clip(RoundedCornerShape(16.scaledDp)),
         backgroundContent = {
-            // Red only while swiping. Transparent when settled, so nothing can get stuck.
             val swiping = dismissState.dismissDirection == SwipeToDismissBoxValue.EndToStart
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(if (swiping) RemoveRed else Color.Transparent)
-                    .padding(horizontal = 24.dp),
+                    .padding(horizontal = 24.scaledDp),
                 contentAlignment = Alignment.CenterEnd
             ) {
                 if (swiping) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.scaledDp)
                     ) {
                         Text(
                             text = "Remove",
                             color = Color.White,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp
+                            fontSize = 12.scaledSp
                         )
                         Icon(
                             imageVector = Icons.Filled.Delete,
                             contentDescription = "Remove",
                             tint = Color.White,
-                            modifier = Modifier.size(22.dp)
+                            modifier = Modifier.size(22.scaledDp)
                         )
                     }
                 }
@@ -254,28 +251,29 @@ private fun SwipeToRemoveFavoriteRow(
                     .fillMaxWidth()
                     .background(MaterialTheme.colorScheme.surface)
                     .clickable(onClick = onClick)
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                    .padding(horizontal = 14.scaledDp, vertical = 12.scaledDp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 AppIconImage(
                     packageName = app.packageName,
                     fallbackLetter = app.iconLetter,
-                    fallbackColor = app.iconBg1
+                    fallbackColor = app.iconBg1,
+                    size = 48.scaledDp
                 )
-                Spacer(Modifier.width(14.dp))
+                Spacer(Modifier.width(14.scaledDp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = app.appName,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 14.sp,
+                        fontSize = 14.scaledSp,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Spacer(Modifier.height(2.dp))
+                    Spacer(Modifier.height(2.scaledDp))
                     Text(
                         text = "${app.versionName} • ${app.sizeLabel}",
-                        fontSize = 12.sp,
+                        fontSize = 12.scaledSp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -291,15 +289,13 @@ private fun SwipeToRemoveFavoriteRow(
                         imageVector = Icons.Filled.Favorite,
                         contentDescription = "Remove from favorites",
                         tint = ApkColors.FavoriteRed,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(20.scaledDp)
                     )
                 }
             }
         }
     )
 }
-
-
 
 // ────────────────────────────────────────────────────────────────
 // EXTRACTION HISTORY
@@ -308,8 +304,8 @@ private fun SwipeToRemoveFavoriteRow(
 @Composable
 fun ExtractionHistoryScreen(
     historyEntries: List<String>,
-    onBack: () -> Unit,
-    onClearHistory: () -> Unit
+    onBack: () -> Unit = {},
+    onClearHistory: () -> Unit = {}
 ) {
     var showClearDialog by remember { mutableStateOf(false) }
 
@@ -321,7 +317,7 @@ fun ExtractionHistoryScreen(
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
-                title = { Text("Extraction History", fontWeight = FontWeight.Bold, fontSize = 16.sp) },
+                title = { Text("Extraction History", fontWeight = FontWeight.Bold, fontSize = 16.scaledSp) },
                 actions = {
                     if (historyEntries.isNotEmpty()) {
                         IconButton(onClick = { showClearDialog = true }) {
@@ -352,12 +348,12 @@ fun ExtractionHistoryScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                            .padding(horizontal = 16.scaledDp, vertical = 10.scaledDp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(36.dp)
+                                .size(36.scaledDp)
                                 .clip(CircleShape)
                                 .background(ApkColors.AccentBlue.copy(alpha = 0.12f)),
                             contentAlignment = Alignment.Center
@@ -366,20 +362,20 @@ fun ExtractionHistoryScreen(
                                 Icons.Filled.Archive,
                                 contentDescription = null,
                                 tint = ApkColors.AccentBlue,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(16.scaledDp)
                             )
                         }
-                        Spacer(Modifier.width(14.dp))
+                        Spacer(Modifier.width(14.scaledDp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 appName,
                                 fontWeight = FontWeight.SemiBold,
-                                fontSize = 13.sp,
+                                fontSize = 13.scaledSp,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
                                 "$size • $date",
-                                fontSize = 11.sp,
+                                fontSize = 11.scaledSp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -419,7 +415,7 @@ data class NotificationItem(
 @Composable
 fun NotificationsScreen(
     notifications: List<NotificationItem>,
-    onBack: () -> Unit
+    onBack: () -> Unit = {}
 ) {
     Scaffold(
         topBar = {
@@ -429,7 +425,7 @@ fun NotificationsScreen(
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
-                title = { Text("Notifications", fontWeight = FontWeight.Bold) },
+                title = { Text("Notifications", fontWeight = FontWeight.Bold, fontSize = 18.scaledSp) },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
             )
         },
@@ -449,32 +445,32 @@ fun NotificationsScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                            .padding(horizontal = 16.scaledDp, vertical = 12.scaledDp),
                         verticalAlignment = Alignment.Top
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(8.dp)
+                                .size(8.scaledDp)
                                 .clip(CircleShape)
                                 .background(if (item.isUnread) ApkColors.AccentBlue else Color.Transparent)
                                 .align(Alignment.CenterVertically)
                         )
-                        Spacer(Modifier.width(if (item.isUnread) 10.dp else 18.dp))
+                        Spacer(Modifier.width(if (item.isUnread) 10.scaledDp else 18.scaledDp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 item.title,
                                 fontWeight = FontWeight.SemiBold,
-                                fontSize = 13.sp,
+                                fontSize = 13.scaledSp,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
                                 item.message,
-                                fontSize = 12.sp,
+                                fontSize = 12.scaledSp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
                                 item.timeLabel,
-                                fontSize = 10.sp,
+                                fontSize = 10.scaledSp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -490,7 +486,7 @@ fun NotificationsScreen(
 // ────────────────────────────────────────────────────────────────
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PrivacyPolicyScreen(onBack: () -> Unit) {
+fun PrivacyPolicyScreen(onBack: () -> Unit = {}) {
     Scaffold(
         topBar = {
             TopAppBar(
@@ -499,7 +495,7 @@ fun PrivacyPolicyScreen(onBack: () -> Unit) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
-                title = { Text("Privacy Policy", fontWeight = FontWeight.Bold) },
+                title = { Text("Privacy Policy", fontWeight = FontWeight.Bold, fontSize = 18.scaledSp) },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
             )
         },
@@ -509,15 +505,15 @@ fun PrivacyPolicyScreen(onBack: () -> Unit) {
             modifier = Modifier
                 .padding(padding)
                 .fillMaxSize()
-                .padding(20.dp)
+                .padding(20.scaledDp)
         ) {
             Text(
                 text = "APK Extractor does not collect, store, or transmit any personal data. " +
                         "All app scanning and APK extraction happens entirely on your device. " +
                         "No installed app information ever leaves your phone.\n\n" +
                         "Storage permission is used solely to save extracted APK files to a folder you choose.",
-                fontSize = 13.sp,
-                lineHeight = 20.sp,
+                fontSize = 13.scaledSp,
+                lineHeight = 20.scaledSp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
@@ -526,7 +522,7 @@ fun PrivacyPolicyScreen(onBack: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AboutAppScreen(versionName: String, onBack: () -> Unit) {
+fun AboutAppScreen(versionName: String = "1.0.0", onBack: () -> Unit = {}) {
     Scaffold(
         topBar = {
             TopAppBar(
@@ -535,7 +531,7 @@ fun AboutAppScreen(versionName: String, onBack: () -> Unit) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
-                title = { Text("About App", fontWeight = FontWeight.Bold) },
+                title = { Text("About App", fontWeight = FontWeight.Bold, fontSize = 18.scaledSp) },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
             )
         },
@@ -545,14 +541,14 @@ fun AboutAppScreen(versionName: String, onBack: () -> Unit) {
             modifier = Modifier
                 .padding(padding)
                 .fillMaxSize()
-                .padding(24.dp),
+                .padding(24.scaledDp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(24.scaledDp))
             Box(
                 modifier = Modifier
-                    .size(80.dp)
-                    .clip(RoundedCornerShape(22.dp))
+                    .size(80.scaledDp)
+                    .clip(RoundedCornerShape(22.scaledDp))
                     .background(ApkColors.AccentBlue),
                 contentAlignment = Alignment.Center
             ) {
@@ -560,37 +556,37 @@ fun AboutAppScreen(versionName: String, onBack: () -> Unit) {
                     Icons.Filled.Android,
                     contentDescription = null,
                     tint = Color.White,
-                    modifier = Modifier.size(36.dp)
+                    modifier = Modifier.size(36.scaledDp)
                 )
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(16.scaledDp))
             Text(
                 "APK Extractor",
                 fontWeight = FontWeight.Bold,
-                fontSize = 20.sp,
+                fontSize = 20.scaledSp,
                 color = MaterialTheme.colorScheme.onSurface
             )
             Text(
                 "Version $versionName",
-                fontSize = 12.sp,
+                fontSize = 12.scaledSp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(24.scaledDp))
             Text(
                 "Extract, backup, and share your installed apps with ease.",
-                fontSize = 13.sp,
+                fontSize = 13.scaledSp,
                 textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Spacer(Modifier.height(32.dp))
+            Spacer(Modifier.height(32.scaledDp))
             Text(
                 "Copyright © 2026 Dinesh. All Rights Reserved.",
-                fontSize = 11.sp,
+                fontSize = 11.scaledSp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
                 "Licensed under the Apache License, Version 2.0",
-                fontSize = 10.sp,
+                fontSize = 10.scaledSp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
             )
         }
@@ -604,8 +600,8 @@ fun AboutAppScreen(versionName: String, onBack: () -> Unit) {
 @Composable
 fun ChooseFolderScreen(
     currentFolderLabel: String,
-    onBack: () -> Unit,
-    onChooseFolder: () -> Unit
+    onBack: () -> Unit = {},
+    onChooseFolder: () -> Unit = {}
 ) {
     Scaffold(
         topBar = {
@@ -615,7 +611,7 @@ fun ChooseFolderScreen(
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
-                title = { Text("Extraction Folder", fontWeight = FontWeight.Bold) },
+                title = { Text("Extraction Folder", fontWeight = FontWeight.Bold, fontSize = 18.scaledSp) },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
             )
         },
@@ -625,13 +621,13 @@ fun ChooseFolderScreen(
             modifier = Modifier
                 .padding(padding)
                 .fillMaxSize()
-                .padding(24.dp),
+                .padding(24.scaledDp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(Modifier.height(32.dp))
+            Spacer(Modifier.height(32.scaledDp))
             Box(
                 modifier = Modifier
-                    .size(84.dp)
+                    .size(84.scaledDp)
                     .clip(CircleShape)
                     .background(ApkColors.AccentBlue.copy(alpha = 0.12f)),
                 contentAlignment = Alignment.Center
@@ -640,32 +636,170 @@ fun ChooseFolderScreen(
                     Icons.Filled.Folder,
                     contentDescription = null,
                     tint = ApkColors.AccentBlue,
-                    modifier = Modifier.size(38.dp)
+                    modifier = Modifier.size(38.scaledDp)
                 )
             }
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(20.scaledDp))
             Text(
                 "Current Folder",
-                fontSize = 12.sp,
+                fontSize = 12.scaledSp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
                 currentFolderLabel,
-                fontSize = 15.sp,
+                fontSize = 15.scaledSp,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface
             )
-            Spacer(Modifier.height(32.dp))
+            Spacer(Modifier.height(32.scaledDp))
             Button(
                 onClick = onChooseFolder,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp),
-                shape = RoundedCornerShape(16.dp),
+                    .height(52.scaledDp),
+                shape = RoundedCornerShape(16.scaledDp),
                 colors = ButtonDefaults.buttonColors(containerColor = ApkColors.AccentBlue)
             ) {
                 Text("Choose New Folder", fontWeight = FontWeight.SemiBold)
             }
         }
+    }
+}
+
+// ============================================================================
+// DUMMY DATA & PREVIEWS (EASY TO REMOVE IN THE FUTURE)
+// Everything below this line can be deleted without breaking the screens.
+// ============================================================================
+
+private val PreviewDummyFavorites = listOf(
+    InstalledAppUi(
+        packageName = "com.whatsapp",
+        appName = "WhatsApp Messenger",
+        versionName = "v2.24.12.7",
+        sizeLabel = "42.8 MB",
+        sizeBytes = 44879052L,
+        isSystemApp = false,
+        isFavorite = true,
+        isSplit = false,
+        iconBg1 = Color(0xFF25D366),
+        iconLetter = "W"
+    ),
+    InstalledAppUi(
+        packageName = "com.spotify.music",
+        appName = "Spotify",
+        versionName = "v8.9.74",
+        sizeLabel = "58.5 MB",
+        sizeBytes = 61341696L,
+        isSystemApp = false,
+        isFavorite = true,
+        isSplit = true,
+        iconBg1 = Color(0xFF1DB954),
+        iconLetter = "S"
+    )
+)
+
+private val PreviewDummyHistory = listOf(
+    "pkg1|WhatsApp Messenger|42.8 MB|14 Oct 2026",
+    "pkg2|Spotify: Music and Podcasts|58.5 MB|13 Oct 2026",
+    "pkg3|Telegram|72.1 MB|10 Oct 2026"
+)
+
+private val PreviewDummyNotifications = listOf(
+    NotificationItem("Backup Completed", "Successfully extracted WhatsApp v2.24.12.7", "10m ago", true),
+    NotificationItem("Storage Warning", "Your internal storage is running low (12% left)", "1h ago", false),
+    NotificationItem("Update Available", "A newer version of APK Extractor is available", "2d ago", false)
+)
+
+// ── 1. Favorites Screen Previews ──────────────────────────────
+@Preview(name = "1. Favorites - Phone Dark", device = Devices.PHONE, showBackground = true)
+@Composable
+private fun PreviewFavoritesPhoneDark() {
+    ApkExtractorTheme(darkTheme = true) {
+        FavoritesScreen(favorites = PreviewDummyFavorites)
+    }
+}
+
+@Preview(name = "2. Favorites - Tablet", device = Devices.TABLET, showBackground = true)
+@Composable
+private fun PreviewFavoritesTablet() {
+    ApkExtractorTheme(darkTheme = true) {
+        FavoritesScreen(favorites = PreviewDummyFavorites)
+    }
+}
+
+// ── 2. History Screen Previews ────────────────────────────────
+@Preview(name = "3. History - Phone Dark", device = Devices.PHONE, showBackground = true)
+@Composable
+private fun PreviewHistoryPhoneDark() {
+    ApkExtractorTheme(darkTheme = true) {
+        ExtractionHistoryScreen(historyEntries = PreviewDummyHistory)
+    }
+}
+
+@Preview(name = "4. History - Android TV", device = Devices.TV_1080p, showBackground = true)
+@Composable
+private fun PreviewHistoryTv() {
+    ApkExtractorTheme(darkTheme = true) {
+        ExtractionHistoryScreen(historyEntries = PreviewDummyHistory)
+    }
+}
+
+// ── 3. Notifications Screen Previews ──────────────────────────
+@Preview(name = "5. Notifications - Phone Dark", device = Devices.PHONE, showBackground = true)
+@Composable
+private fun PreviewNotificationsPhoneDark() {
+    ApkExtractorTheme(darkTheme = true) {
+        NotificationsScreen(notifications = PreviewDummyNotifications)
+    }
+}
+
+@Preview(name = "6. Notifications - Tablet", device = Devices.TABLET, showBackground = true)
+@Composable
+private fun PreviewNotificationsTablet() {
+    ApkExtractorTheme(darkTheme = true) {
+        NotificationsScreen(notifications = PreviewDummyNotifications)
+    }
+}
+
+// ── 4. About App Screen Previews ──────────────────────────────
+@Preview(name = "7. About App - Phone Dark", device = Devices.PHONE, showBackground = true)
+@Composable
+private fun PreviewAboutAppPhoneDark() {
+    ApkExtractorTheme(darkTheme = true) {
+        AboutAppScreen(versionName = "2.4.0")
+    }
+}
+
+@Preview(name = "8. About App - Tablet", device = Devices.TABLET, showBackground = true)
+@Composable
+private fun PreviewAboutAppTablet() {
+    ApkExtractorTheme(darkTheme = true) {
+        AboutAppScreen(versionName = "2.4.0")
+    }
+}
+
+// ── 5. Privacy Policy Previews ────────────────────────────────
+@Preview(name = "9. Privacy Policy - Phone Dark", device = Devices.PHONE, showBackground = true)
+@Composable
+private fun PreviewPrivacyPolicyPhoneDark() {
+    ApkExtractorTheme(darkTheme = true) {
+        PrivacyPolicyScreen()
+    }
+}
+
+// ── 6. Choose Folder Previews ─────────────────────────────────
+@Preview(name = "10. Choose Folder - Phone Dark", device = Devices.PHONE, showBackground = true)
+@Composable
+private fun PreviewChooseFolderPhoneDark() {
+    ApkExtractorTheme(darkTheme = true) {
+        ChooseFolderScreen(currentFolderLabel = "/Download/ApkExtractor")
+    }
+}
+
+@Preview(name = "11. Choose Folder - Foldable", device = Devices.FOLDABLE, showBackground = true)
+@Composable
+private fun PreviewChooseFolderFoldable() {
+    ApkExtractorTheme(darkTheme = true) {
+        ChooseFolderScreen(currentFolderLabel = "/Download/ApkExtractor")
     }
 }
