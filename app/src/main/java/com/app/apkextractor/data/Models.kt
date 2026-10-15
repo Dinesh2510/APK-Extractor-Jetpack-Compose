@@ -53,23 +53,46 @@ data class ExtractedFileUi(
     val isPlayStore: Boolean = false,
     val filePath: String = "" // <-- Added this field
 )
-
 sealed class ExtractionUiState {
     data object Idle : ExtractionUiState()
+
+    // ── Single App Flow ──
     data class InProgress(
         val currentAppName: String,
         val currentVersion: String,
         val progressPercent: Int,
-        val iconBg1: Color
+        val iconBg1: Color,
+        val packageName: String? = null
     ) : ExtractionUiState()
+
     data class Success(
         val extractedApp: ExtractedFileUi,
         val savedPath: String
     ) : ExtractionUiState()
+
     data class Failed(
         val appName: String,
         val reason: String
     ) : ExtractionUiState()
-}
 
+    // ── Batch Flow ──
+    data class BatchInProgress(
+        val apps: List<InstalledAppUi>,
+        val currentAppIndex: Int,          // 0-based index
+        val totalCount: Int,
+        val currentAppName: String,
+        val currentPackageName: String,
+        val currentAppProgress: Int,       // 0 - 100
+        val completedCount: Int,
+        val failedApps: List<String> = emptyList()
+    ) : ExtractionUiState()
+
+    data class BatchComplete(
+        val totalCount: Int,
+        val successCount: Int,
+        val failedCount: Int,
+        val failedApps: List<String> = emptyList(),
+        val savedPath: String
+    ) : ExtractionUiState()
+}
 // Sample data generator — replace with real PackageManager-backed repository.

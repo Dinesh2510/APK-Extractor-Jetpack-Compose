@@ -177,26 +177,39 @@ class ApkExtractorViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun extractApps(apps: List<InstalledAppUi>, destinationTreeUri: Uri) {
+        if (apps.isEmpty()) return
         extractionJob?.cancel()
 
         extractionJob = viewModelScope.launch {
-            for (app in apps) {
+            if (apps.size == 1) {
+                // ── SINGLE APP EXTRACTION ──
+                val app = apps.first()
                 _extractionState.value = ExtractionUiState.InProgress(
                     currentAppName = app.appName,
                     currentVersion = app.versionName,
                     progressPercent = 0,
-                    iconBg1 = app.iconBg1
+                    iconBg1 = app.iconBg1,
+                    packageName = app.packageName
                 )
 
-                val sourcePath = getApplication<Application>().packageManager
-                    .getApplicationInfo(app.packageName, 0).sourceDir
+                val sourcePath = try {
+                    getApplication<Application>().packageManager
+                        .getApplicationInfo(app.packageName, 0).sourceDir
+                } catch (e: Exception) {
+                    _extractionState.value = ExtractionUiState.Failed(
+                        appName = app.appName,
+                        reason = "Cannot access APK path: ${e.localizedMessage}"
+                    )
+                    return@launch
+                }
 
                 val result = repo.extractApk(app, sourcePath, destinationTreeUri) { percent ->
                     _extractionState.value = ExtractionUiState.InProgress(
                         currentAppName = app.appName,
                         currentVersion = app.versionName,
                         progressPercent = percent,
-                        iconBg1 = app.iconBg1
+                        iconBg1 = app.iconBg1,
+                        packageName = app.packageName
                     )
                 }
 
@@ -211,8 +224,66 @@ class ApkExtractorViewModel(app: Application) : AndroidViewModel(app) {
                         appName = app.appName,
                         reason = error.message ?: "Unknown error occurred"
                     )
-                    return@launch
                 }
+            } else {
+                // ── BATCH EXTRACTION (Dual progress & icon stack) ──
+                val total = apps.size
+                var completed = 0
+                var successCount = 0
+                var failedCount = 0
+                val failedNames = mutableListOf<String>()
+
+                for ((index, app) in apps.withIndex()) {
+                    _extractionState.value = ExtractionUiState.BatchInProgress(
+                        apps = apps,
+                        currentAppIndex = index,
+                        totalCount = total,
+                        currentAppName = app.appName,
+                        currentPackageName = app.packageName,
+                        currentAppProgress = 0,
+                        completedCount = completed,
+                        failedApps = failedNames
+                    )
+
+                    val sourcePath = try {
+                        getApplication<Application>().packageManager
+                            .getApplicationInfo(app.packageName, 0).sourceDir
+                    } catch (e: Exception) {
+                        failedNames.add(app.appName)
+                        failedCount++
+                        completed++
+                        continue
+                    }
+
+                    val result = repo.extractApk(app, sourcePath, destinationTreeUri) { percent ->
+                        _extractionState.value = ExtractionUiState.BatchInProgress(
+                            apps = apps,
+                            currentAppIndex = index,
+                            totalCount = total,
+                            currentAppName = app.appName,
+                            currentPackageName = app.packageName,
+                            currentAppProgress = percent,
+                            completedCount = completed,
+                            failedApps = failedNames
+                        )
+                    }
+
+                    if (result.isSuccess) {
+                        successCount++
+                    } else {
+                        failedNames.add(app.appName)
+                        failedCount++
+                    }
+                    completed++
+                }
+
+                _extractionState.value = ExtractionUiState.BatchComplete(
+                    totalCount = total,
+                    successCount = successCount,
+                    failedCount = failedCount,
+                    failedApps = failedNames,
+                    savedPath = extractionFolderLabel.value
+                )
             }
             refreshExtractedFiles()
         }

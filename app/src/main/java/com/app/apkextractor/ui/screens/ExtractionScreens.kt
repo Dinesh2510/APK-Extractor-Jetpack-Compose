@@ -16,6 +16,7 @@ import android.provider.DocumentsContract
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,10 +31,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Devices
 import androidx.compose.ui.tooling.preview.Preview
 import com.app.apkextractor.data.ExtractedFileUi
+import com.app.apkextractor.data.ExtractionUiState
+import com.app.apkextractor.data.InstalledAppUi
 import com.app.apkextractor.ui.components.ApkAlertDialog
 import com.app.apkextractor.ui.components.AppIconBadge
 import com.app.apkextractor.ui.components.AppIconImage
@@ -41,7 +45,325 @@ import com.app.apkextractor.ui.theme.ApkColors
 import com.app.apkextractor.ui.theme.ApkExtractorTheme
 import com.app.apkextractor.ui.theme.scaledDp
 import com.app.apkextractor.ui.theme.scaledSp
+// ────────────────────────────────────────────────────────────────
+// BATCH EXTRACTION PROGRESS SCREEN (Matches Screenshot)
+// ────────────────────────────────────────────────────────────────
 
+@Composable
+fun BatchExtractionProgressScreen(
+    state: ExtractionUiState.BatchInProgress,
+    onCancel: () -> Unit
+) {
+    var showCancelDialog by remember { mutableStateOf(false) }
+
+    BackHandler {
+        showCancelDialog = true
+    }
+
+    if (showCancelDialog) {
+        ApkAlertDialog(
+            icon = Icons.Filled.Warning,
+            iconTint = ApkColors.Warning,
+            title = "Stop Batch Extraction?",
+            message = "Remaining apps in queue will not be extracted. Already extracted APKs will be saved.",
+            confirmLabel = "Stop",
+            onConfirm = {
+                showCancelDialog = false
+                onCancel()
+            },
+            onDismiss = { showCancelDialog = false }
+        )
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .navigationBarsPadding()
+            .padding(horizontal = 24.scaledDp, vertical = 16.scaledDp)
+    ) {
+        // ── Top Header ──
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = { showCancelDialog = true }) {
+                Icon(
+                    imageVector = Icons.Filled.Close,
+                    contentDescription = "Cancel",
+                    tint = MaterialTheme.colorScheme.onSurface
+                )
+            }
+            Spacer(Modifier.width(12.scaledDp))
+            Text(
+                text = "Batch Extracting",
+                fontWeight = FontWeight.Bold,
+                fontSize = 19.scaledSp,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+
+        Spacer(Modifier.height(56.scaledDp))
+
+        // ── Overlapping App Icons Deck ──
+        Box(
+            modifier = Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.Center
+        ) {
+            OverlappingAppIconsDeck(
+                apps = state.apps,
+                currentActiveIndex = state.currentAppIndex
+            )
+        }
+
+        Spacer(Modifier.height(36.scaledDp))
+
+        // ── Titles ──
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = "Batch Extracting...",
+                fontWeight = FontWeight.Bold,
+                fontSize = 20.scaledSp,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(Modifier.height(6.scaledDp))
+            Text(
+                text = state.currentAppName,
+                fontSize = 14.scaledSp,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        Spacer(Modifier.height(48.scaledDp))
+
+        // ── Progress Bar 1: Current App ──
+        Column(modifier = Modifier.fillMaxWidth()) {
+            LinearProgressIndicator(
+                progress = { state.currentAppProgress / 100f },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(8.scaledDp)
+                    .clip(RoundedCornerShape(4.scaledDp)),
+                color = Color(0xFF2F6BFF),
+                trackColor = MaterialTheme.colorScheme.surfaceVariant
+            )
+            Spacer(Modifier.height(8.scaledDp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "${state.currentAppProgress}%",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.scaledSp,
+                    color = Color(0xFF2F6BFF)
+                )
+                Text(
+                    text = "App ${state.currentAppIndex + 1} of ${state.totalCount}",
+                    fontSize = 12.scaledSp,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        Spacer(Modifier.height(28.scaledDp))
+
+        // ── Progress Bar 2: Overall Progress ──
+        Column(modifier = Modifier.fillMaxWidth()) {
+            val overallFraction = (state.completedCount.toFloat() / state.totalCount.toFloat()).coerceIn(0f, 1f)
+            LinearProgressIndicator(
+                progress = { overallFraction },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.scaledDp)
+                    .clip(RoundedCornerShape(3.scaledDp)),
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                trackColor = MaterialTheme.colorScheme.surfaceVariant
+            )
+            Spacer(Modifier.height(8.scaledDp))
+            Text(
+                text = "Overall: ${state.completedCount} of ${state.totalCount} complete",
+                fontSize = 12.scaledSp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.align(Alignment.End)
+            )
+        }
+
+        Spacer(Modifier.weight(1f))
+    }
+}
+
+/**
+ * Renders an overlapping squircle row of app icons matching the screenshot.
+ */
+@Composable
+private fun OverlappingAppIconsDeck(
+    apps: List<InstalledAppUi>,
+    currentActiveIndex: Int
+) {
+    // Show up to 5 icons in the preview deck
+    val displayApps = remember(apps) { apps.take(5) }
+
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(20.scaledDp))
+            .background(Color(0xFF1E1E1E))
+            .padding(8.scaledDp)
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy((-8).scaledDp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            displayApps.forEachIndexed { index, app ->
+                val isCurrent = index == currentActiveIndex
+                val borderModifier = if (isCurrent) {
+                    Modifier.border(2.scaledDp, Color(0xFF2F6BFF), RoundedCornerShape(14.scaledDp))
+                } else Modifier
+
+                Box(modifier = borderModifier) {
+                    AppIconImage(
+                        packageName = app.packageName,
+                        fallbackLetter = app.iconLetter,
+                        fallbackColor = app.iconBg1,
+                        size = 54.scaledDp,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(14.scaledDp))
+                    )
+                }
+            }
+        }
+    }
+}
+
+// ────────────────────────────────────────────────────────────────
+// BATCH EXTRACTION COMPLETE SCREEN
+// ────────────────────────────────────────────────────────────────
+
+@Composable
+fun BatchExtractionCompleteScreen(
+    state: ExtractionUiState.BatchComplete,
+    onOpenFolder: () -> Unit,
+    onDone: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .navigationBarsPadding()
+            .padding(24.scaledDp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Spacer(Modifier.height(48.scaledDp))
+
+        Box(
+            modifier = Modifier
+                .size(84.scaledDp)
+                .clip(CircleShape)
+                .background(ApkColors.Success.copy(alpha = 0.15f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                Icons.Filled.Check,
+                contentDescription = null,
+                tint = ApkColors.Success,
+                modifier = Modifier.size(40.scaledDp)
+            )
+        }
+
+        Spacer(Modifier.height(24.scaledDp))
+
+        Text(
+            text = "Batch Extraction\nCompleted!",
+            fontWeight = FontWeight.Bold,
+            fontSize = 22.scaledSp,
+            textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+
+        Spacer(Modifier.height(12.scaledDp))
+
+        Text(
+            text = "Successfully extracted ${state.successCount} of ${state.totalCount} apps.",
+            fontSize = 14.scaledSp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
+
+        if (state.failedCount > 0) {
+            Spacer(Modifier.height(8.scaledDp))
+            Text(
+                text = "${state.failedCount} app(s) failed: ${state.failedApps.joinToString(", ")}",
+                fontSize = 12.scaledSp,
+                color = ApkColors.Danger,
+                textAlign = TextAlign.Center
+            )
+        }
+
+        Spacer(Modifier.height(32.scaledDp))
+
+        // Saved Path preview
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.scaledDp))
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .padding(horizontal = 14.scaledDp, vertical = 12.scaledDp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                Icons.Filled.Folder,
+                contentDescription = null,
+                tint = ApkColors.Warning,
+                modifier = Modifier.size(22.scaledDp)
+            )
+            Spacer(Modifier.width(10.scaledDp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    "Saved to directory:",
+                    fontSize = 11.scaledSp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    state.savedPath,
+                    fontSize = 12.scaledSp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
+        Spacer(Modifier.weight(1f))
+
+        Button(
+            onClick = onOpenFolder,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.scaledDp),
+            shape = RoundedCornerShape(16.scaledDp),
+            colors = ButtonDefaults.buttonColors(containerColor = ApkColors.AccentBlue)
+        ) {
+            Icon(Icons.Filled.FolderZip, contentDescription = null, modifier = Modifier.size(18.scaledDp))
+            Spacer(Modifier.width(8.scaledDp))
+            Text("View Extracted Files", fontWeight = FontWeight.SemiBold, fontSize = 15.scaledSp)
+        }
+
+        Spacer(Modifier.height(12.scaledDp))
+
+        TextButton(onClick = onDone) {
+            Text("Done", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.scaledSp)
+        }
+        Spacer(Modifier.height(10.scaledDp))
+    }
+}
 // ────────────────────────────────────────────────────────────────
 // 7. EXTRACTION PROGRESS
 // ────────────────────────────────────────────────────────────────
@@ -562,6 +884,48 @@ private fun PreviewExtractionFailedPhoneDark() {
             reason = "Permission denied or insufficient storage space.",
             onRetry = {},
             onCancel = {}
+        )
+    }
+}
+// ── Batch Progress Screen Previews ─────────────────────────────
+@Preview(name = "Batch Progress - Dark", device = Devices.PHONE, showBackground = true)
+@Composable
+private fun PreviewBatchExtractionProgressDark() {
+    val sampleApps = listOf(
+        InstalledAppUi("com.whatsapp", "WhatsApp", "v2.24", "40MB", 4000L, false, false, false, Color(0xFF25D366), null, "W"),
+        InstalledAppUi("com.aadhaar", "Aadhaar", "v1.0", "12MB", 1200L, false, false, false, Color(0xFFF59E0B), null, "A"),
+        InstalledAppUi("com.fit", "Google Fit", "v2.1", "25MB", 2500L, false, false, false, Color(0xFF10B981), null, "F"),
+        InstalledAppUi("com.android", "Android System", "v14", "50MB", 5000L, true, false, false, Color(0xFF3B82F6), null, "A")
+    )
+    ApkExtractorTheme(darkTheme = true) {
+        BatchExtractionProgressScreen(
+            state = ExtractionUiState.BatchInProgress(
+                apps = sampleApps,
+                currentAppIndex = 1,
+                totalCount = 5,
+                currentAppName = "Aadhaar",
+                currentPackageName = "com.aadhaar",
+                currentAppProgress = 80,
+                completedCount = 1
+            ),
+            onCancel = {}
+        )
+    }
+}
+
+@Preview(name = "Batch Complete - Dark", device = Devices.PHONE, showBackground = true)
+@Composable
+private fun PreviewBatchExtractionCompleteDark() {
+    ApkExtractorTheme(darkTheme = true) {
+        BatchExtractionCompleteScreen(
+            state = ExtractionUiState.BatchComplete(
+                totalCount = 5,
+                successCount = 5,
+                failedCount = 0,
+                savedPath = "/storage/emulated/0/Download/ApkExtractor"
+            ),
+            onOpenFolder = {},
+            onDone = {}
         )
     }
 }

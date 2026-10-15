@@ -264,14 +264,23 @@ fun AppNavGraph(
 
             composable(Routes.EXTRACTION_PROGRESS) {
                 when (val state = extractionState) {
+                    // ── Single in progress ──
                     is ExtractionUiState.InProgress -> ExtractionProgressScreen(
                         appName = state.currentAppName,
                         versionName = state.currentVersion,
                         progressPercent = state.progressPercent,
                         iconBg = state.iconBg1,
-                        packageName = selectedApp?.packageName,
+                        packageName = state.packageName ?: selectedApp?.packageName,
                         onCancel = { viewModel.resetExtractionState(); navController.popBackStack() }
                     )
+
+                    // ── Batch in progress (Matches your screenshot) ──
+                    is ExtractionUiState.BatchInProgress -> BatchExtractionProgressScreen(
+                        state = state,
+                        onCancel = { viewModel.resetExtractionState(); navController.popBackStack() }
+                    )
+
+                    // ── Single success ──
                     is ExtractionUiState.Success -> ExtractionSuccessScreen(
                         extractedFile = state.extractedApp,
                         folderUri = extractionFolderUri,
@@ -281,7 +290,6 @@ fun AppNavGraph(
                             navController.navigate(Routes.EXTRACTED_FILES) { popUpTo(Routes.HOME) }
                         },
                         onShare = {
-                            // Find the file URI and share it
                             val match = extractedFiles.find { it.first.packageName == state.extractedApp.packageName }
                             if (match != null) {
                                 viewModel.shareApk(match.second)
@@ -294,6 +302,21 @@ fun AppNavGraph(
                             navController.navigate(Routes.HOME) { popUpTo(Routes.HOME) { inclusive = true } }
                         }
                     )
+
+                    // ── Batch complete ──
+                    is ExtractionUiState.BatchComplete -> BatchExtractionCompleteScreen(
+                        state = state,
+                        onOpenFolder = {
+                            viewModel.resetExtractionState()
+                            navController.navigate(Routes.EXTRACTED_FILES) { popUpTo(Routes.HOME) }
+                        },
+                        onDone = {
+                            viewModel.resetExtractionState()
+                            navController.navigate(Routes.HOME) { popUpTo(Routes.HOME) { inclusive = true } }
+                        }
+                    )
+
+                    // ── Single failed ──
                     is ExtractionUiState.Failed -> ExtractionFailedScreen(
                         appName = state.appName,
                         reason = state.reason,
