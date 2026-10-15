@@ -9,7 +9,12 @@
 
 package com.app.apkextractor.ui.screens
 
-import androidx.compose.animation.AnimatedVisibility
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.Intent
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -33,7 +38,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteSweep
@@ -70,13 +74,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Devices
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.viewinterop.AndroidView
+import com.app.apkextractor.R
 import com.app.apkextractor.data.InstalledAppUi
 import com.app.apkextractor.ui.components.ApkAlertDialog
 import com.app.apkextractor.ui.components.AppIconImage
@@ -482,114 +488,135 @@ fun NotificationsScreen(
 }
 
 // ────────────────────────────────────────────────────────────────
-// PRIVACY POLICY / ABOUT APP
+// GENERIC HTML VIEWER SCAFFOLD (About App & Privacy Policy)
 // ────────────────────────────────────────────────────────────────
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PrivacyPolicyScreen(onBack: () -> Unit = {}) {
+private fun HtmlViewerScaffold(
+    title: String,
+    rawResId: Int,
+    placeholderReplacements: Map<String, String> = emptyMap(),
+    onBack: () -> Unit = {}
+) {
+    val context = LocalContext.current
+    val bgColor = MaterialTheme.colorScheme.background
+
+    val htmlContent = remember(rawResId, placeholderReplacements) {
+        var html = loadRawHtml(context, rawResId)
+        placeholderReplacements.forEach { (placeholder, value) ->
+            html = html.replace(placeholder, value)
+        }
+        html
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back"
+                        )
                     }
                 },
-                title = { Text("Privacy Policy", fontWeight = FontWeight.Bold, fontSize = 18.scaledSp) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
+                title = {
+                    Text(
+                        text = title,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 18.scaledSp
+                    )
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background
+                )
             )
         },
         containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
-        Column(
+        Box(
             modifier = Modifier
-                .padding(padding)
                 .fillMaxSize()
-                .padding(20.scaledDp)
+                .padding(padding)
+                .background(bgColor)
         ) {
-            Text(
-                text = "APK Extractor does not collect, store, or transmit any personal data. " +
-                        "All app scanning and APK extraction happens entirely on your device. " +
-                        "No installed app information ever leaves your phone.\n\n" +
-                        "Storage permission is used solely to save extracted APK files to a folder you choose.",
-                fontSize = 13.scaledSp,
-                lineHeight = 20.scaledSp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            AndroidView(
+                modifier = Modifier.fillMaxSize(),
+                factory = { ctx ->
+                    WebView(ctx).apply {
+                        @SuppressLint("SetJavaScriptEnabled")
+                        settings.javaScriptEnabled = false
+                        settings.defaultTextEncodingName = "utf-8"
+                        settings.loadWithOverviewMode = true
+                        settings.useWideViewPort = false
+                        isVerticalScrollBarEnabled = false
+                        setBackgroundColor(bgColor.toArgb())
+
+                        // Open external links in external system browser
+                        webViewClient = object : WebViewClient() {
+                            override fun shouldOverrideUrlLoading(
+                                view: WebView?,
+                                request: WebResourceRequest?
+                            ): Boolean {
+                                val url = request?.url ?: return false
+                                try {
+                                    val intent = Intent(Intent.ACTION_VIEW, url).apply {
+                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    }
+                                    ctx.startActivity(intent)
+                                    return true
+                                } catch (_: Exception) {
+                                    return false
+                                }
+                            }
+                        }
+
+                        loadDataWithBaseURL("file:///android_res/raw/", htmlContent, "text/html", "UTF-8", null)
+                    }
+                },
+                update = { webView ->
+                    webView.setBackgroundColor(bgColor.toArgb())
+                }
             )
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+// ────────────────────────────────────────────────────────────────
+// PRIVACY POLICY SCREEN
+// ────────────────────────────────────────────────────────────────
 @Composable
-fun AboutAppScreen(versionName: String = "1.0.0", onBack: () -> Unit = {}) {
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                },
-                title = { Text("About App", fontWeight = FontWeight.Bold, fontSize = 18.scaledSp) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
-            )
-        },
-        containerColor = MaterialTheme.colorScheme.background
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .padding(padding)
-                .fillMaxSize()
-                .padding(24.scaledDp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Spacer(Modifier.height(24.scaledDp))
-            Box(
-                modifier = Modifier
-                    .size(80.scaledDp)
-                    .clip(RoundedCornerShape(22.scaledDp))
-                    .background(ApkColors.AccentBlue),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    Icons.Filled.Android,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(36.scaledDp)
-                )
-            }
-            Spacer(Modifier.height(16.scaledDp))
-            Text(
-                "APK Extractor",
-                fontWeight = FontWeight.Bold,
-                fontSize = 20.scaledSp,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                "Version $versionName",
-                fontSize = 12.scaledSp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(24.scaledDp))
-            Text(
-                "Extract, backup, and share your installed apps with ease.",
-                fontSize = 13.scaledSp,
-                textAlign = TextAlign.Center,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(32.scaledDp))
-            Text(
-                "Copyright © 2026 Dinesh. All Rights Reserved.",
-                fontSize = 11.scaledSp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                "Licensed under the Apache License, Version 2.0",
-                fontSize = 10.scaledSp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-            )
+fun PrivacyPolicyScreen(onBack: () -> Unit = {}) {
+    HtmlViewerScaffold(
+        title = "Privacy Policy",
+        rawResId = R.raw.privacy_policy,
+        onBack = onBack
+    )
+}
+
+// ────────────────────────────────────────────────────────────────
+// ABOUT APP SCREEN
+// ────────────────────────────────────────────────────────────────
+@Composable
+fun AboutAppScreen(
+    versionName: String = "1.0.0",
+    onBack: () -> Unit = {}
+) {
+    HtmlViewerScaffold(
+        title = "About App",
+        rawResId = R.raw.about_app,
+        placeholderReplacements = mapOf("{{VERSION_NAME}}" to versionName),
+        onBack = onBack
+    )
+}
+
+private fun loadRawHtml(context: Context, rawResId: Int): String {
+    return try {
+        context.resources.openRawResource(rawResId).use { stream ->
+            stream.bufferedReader(Charsets.UTF_8).readText()
         }
+    } catch (_: Exception) {
+        "<html><body><h3>Unable to load page content.</h3></body></html>"
     }
 }
 
@@ -787,8 +814,16 @@ private fun PreviewPrivacyPolicyPhoneDark() {
     }
 }
 
+@Preview(name = "10. Privacy Policy - Tablet", device = Devices.TABLET, showBackground = true)
+@Composable
+private fun PreviewPrivacyPolicyTablet() {
+    ApkExtractorTheme(darkTheme = true) {
+        PrivacyPolicyScreen()
+    }
+}
+
 // ── 6. Choose Folder Previews ─────────────────────────────────
-@Preview(name = "10. Choose Folder - Phone Dark", device = Devices.PHONE, showBackground = true)
+@Preview(name = "11. Choose Folder - Phone Dark", device = Devices.PHONE, showBackground = true)
 @Composable
 private fun PreviewChooseFolderPhoneDark() {
     ApkExtractorTheme(darkTheme = true) {
@@ -796,7 +831,7 @@ private fun PreviewChooseFolderPhoneDark() {
     }
 }
 
-@Preview(name = "11. Choose Folder - Foldable", device = Devices.FOLDABLE, showBackground = true)
+@Preview(name = "12. Choose Folder - Foldable", device = Devices.FOLDABLE, showBackground = true)
 @Composable
 private fun PreviewChooseFolderFoldable() {
     ApkExtractorTheme(darkTheme = true) {

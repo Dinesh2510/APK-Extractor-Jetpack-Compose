@@ -254,7 +254,7 @@ fun SettingsScreen(
             }
 
             SettingsSectionHeader("About & Support")
-            SettingsRow(Icons.Filled.SystemUpdate, "Check for Updates", null, onClick = onCheckUpdates)
+           // SettingsRow(Icons.Filled.SystemUpdate, "Check for Updates", null, onClick = onCheckUpdates)
             SettingsRow(Icons.Filled.PrivacyTip, "Privacy Policy", null, onClick = onPrivacyPolicy)
             SettingsRow(Icons.Filled.Info, "About App", "v1.0.0", onClick = onAboutApp)
 

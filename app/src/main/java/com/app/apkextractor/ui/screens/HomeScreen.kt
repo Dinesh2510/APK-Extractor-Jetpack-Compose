@@ -31,12 +31,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Email
@@ -96,8 +99,8 @@ fun HomeDashboardScreen(
     githubUrl: String = "https://github.com/Dinesh2510",
     youtubeUrl: String = "https://www.youtube.com/@PixeldesignDeveloper",
     websiteUrl: String = "https://pixeldev.in",
-    linkedinUrl: String = "https://linkedin.com",
-    supportEmail: String = "support@example.com",
+    linkedinUrl: String = "https://www.linkedin.com/in/dineshchavan2510",
+    supportEmail: String = "support@pixeldev.in",
     onOpenGithub: (() -> Unit)? = null,
     onOpenYoutube: (() -> Unit)? = null,
     onOpenWebsite: (() -> Unit)? = null,
@@ -107,6 +110,7 @@ fun HomeDashboardScreen(
     val context = LocalContext.current
     val isDark = isSystemInDarkTheme()
     val isPreview = LocalInspectionMode.current
+    val scrollState = rememberScrollState()
 
     // ── Base Theme Colors ──
     val screenBg = MaterialTheme.colorScheme.background
@@ -214,6 +218,8 @@ fun HomeDashboardScreen(
             modifier = Modifier
                 .padding(padding)
                 .fillMaxSize()
+                .verticalScroll(scrollState)
+                .navigationBarsPadding()
                 .padding(horizontal = 20.scaledDp)
         ) {
             Spacer(Modifier.height(8.scaledDp))
@@ -399,7 +405,8 @@ fun HomeDashboardScreen(
                 )
             }
 
-            Spacer(Modifier.height(24.scaledDp))
+            // Bottom breathing room for smooth scrolling past gesture/nav bars
+            Spacer(Modifier.height(32.scaledDp))
         }
     }
 }
