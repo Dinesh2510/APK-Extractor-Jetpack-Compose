@@ -16,7 +16,6 @@ Watch the full showcase on YouTube (**Pixel Developer**):
 | :---: | :---: | :---: |
 | <img src="screenshots/WhatsApp Image 2026-12-30 at 13.35.49.jpeg" width="240" alt="Batch Extraction" /> | <img src="screenshots/WhatsApp Image 2026-12-30 at 13.35.48 (1).jpeg" width="240" alt="Extracted Files" /> | <img src="screenshots/WhatsApp Image 2026-12-30 at 13.35.48.jpeg" width="240" alt="About App" /> |
 
-> Create a `screenshots/` folder in the root of your repo and upload your 6 images with the filenames above (or update the `src` paths to match yours).
 
 ## Setup
 
